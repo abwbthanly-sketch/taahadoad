@@ -37,6 +37,7 @@ PERMS = {
 }
 DEFAULT_TEACHER_PERMS = ["students_manage", "students_delete", "points_manual", "certificates", "reports", "records_delete"]
 TYPES = ("hifz", "muraja", "tilawa")
+THEMES = ("emerald", "royal", "violet", "sand", "rose")
 
 ROUTES = []
 
@@ -174,7 +175,30 @@ def log(ctx, action, detail=""):
 def class_ok(ctx, class_id):
     if ctx.kind == "admin":
         return True
-    return ctx.kind == "teacher" and class_id in ctx.classes
+    return ctx.kind == "teacher" and (class_id in ctx.classes or class_id in ctx.partial)
+
+
+def vis(ctx, alias="s"):
+    """شرط SQL (مع وسائطه) يحصر الطلاب في ما يحق للمستخدم رؤيته: فصول المعلم الكاملة + الطلاب المسندون إليه مباشرة."""
+    if ctx.kind == "admin":
+        return "1=1", []
+    if ctx.kind == "student":
+        return "%s.id=?" % alias, [ctx.uid]
+    parts, args = [], []
+    if ctx.classes:
+        parts.append("%s.class_id IN (%s)" % (alias, ",".join("?" * len(ctx.classes))))
+        args += sorted(ctx.classes)
+    if ctx.students:
+        parts.append("%s.id IN (%s)" % (alias, ",".join("?" * len(ctx.students))))
+        args += sorted(ctx.students)
+    return ("(" + " OR ".join(parts) + ")") if parts else "0=1", args
+
+
+def grant(ctx, sid, class_id):
+    """إذا أضاف المعلم/نقل طالبًا إلى فصل ليس مسندًا له بالكامل، يُسنَد الطالب إليه مباشرة كي لا يفقد الوصول إليه."""
+    if ctx.kind == "teacher" and class_id not in ctx.classes:
+        ctx.db.execute("INSERT OR IGNORE INTO teacher_students(user_id,student_id) VALUES(?,?)", (ctx.uid, sid))
+        ctx.students.add(sid)
 
 
 def get_class(ctx, cid, check=True):
@@ -197,8 +221,8 @@ def get_student(ctx, sid):
     if ctx.kind == "student":
         if s["id"] != ctx.uid:
             raise ApiError(403, "غير مصرح لك بالاطلاع على بيانات هذا الطالب")
-    elif not class_ok(ctx, s["class_id"]):
-        raise ApiError(403, "هذا الطالب ليس ضمن فصولك")
+    elif ctx.kind == "teacher" and not (s["class_id"] in ctx.classes or s["id"] in ctx.students):
+        raise ApiError(403, "هذا الطالب ليس ضمن طلابك")
     return s
 
 
@@ -212,14 +236,14 @@ def public_student(s, ctx):
 def _scope_classes(ctx):
     if ctx.kind == "admin":
         return [r["id"] for r in ctx.db.execute("SELECT id FROM classes ORDER BY sort_order,id")]
-    return sorted(ctx.classes)
+    return sorted(ctx.classes | ctx.partial)
 
 
 # ---------------------------------------------------------------- الدخول
 @route("GET", "/api/public", "public")
 def api_public(ctx):
     st = logic.get_settings(ctx.db)
-    return {"app_name": st["app_name"], "school_name": st["school_name"]}
+    return {"app_name": st["app_name"], "school_name": st["school_name"], "theme": st.get("theme", "emerald")}
 
 
 @route("POST", "/api/login", "public")
@@ -318,6 +342,10 @@ def api_settings_put(ctx):
         logic.set_setting(ctx.db, "school_name", _str(b, "school_name", 2, 80, True))
     if "supervisor_name" in b:
         logic.set_setting(ctx.db, "supervisor_name", _str(b, "supervisor_name", 2, 80, True))
+    if "theme" in b:
+        if b["theme"] not in THEMES:
+            raise ApiError(400, "مظهر غير معروف")
+        logic.set_setting(ctx.db, "theme", b["theme"])
     if "tz_offset" in b:
         logic.set_setting(ctx.db, "tz_offset", _int(b, "tz_offset", -12, 14))
     if "weekend_days" in b:
@@ -368,12 +396,14 @@ def api_settings_put(ctx):
 @route("GET", "/api/classes", "staff")
 def api_classes(ctx):
     ids = _scope_classes(ctx)
+    v, va = vis(ctx)
     out = []
     for cid in ids:
         c = one(ctx.db.execute("SELECT * FROM classes WHERE id=?", (cid,)))
-        c["students"] = ctx.db.execute("SELECT COUNT(*) FROM students WHERE class_id=? AND active=1", (cid,)).fetchone()[0]
+        c["students"] = ctx.db.execute("SELECT COUNT(*) FROM students s WHERE s.class_id=? AND s.active=1 AND " + v, [cid] + va).fetchone()[0]
         c["teachers"] = rows(ctx.db.execute(
-            "SELECT u.id,u.name FROM users u JOIN teacher_classes tc ON tc.user_id=u.id WHERE tc.class_id=? AND u.active=1", (cid,))) if ctx.kind == "admin" else []
+            "SELECT u.id,u.name FROM users u WHERE u.active=1 AND u.role='teacher' AND (u.id IN (SELECT user_id FROM teacher_classes WHERE class_id=?) "
+            "OR u.id IN (SELECT ts.user_id FROM teacher_students ts JOIN students s ON s.id=ts.student_id WHERE s.class_id=?))", (cid, cid))) if ctx.kind == "admin" else []
         out.append(c)
     out.sort(key=lambda c: (c["sort_order"], c["id"]))
     return {"classes": out}
@@ -418,6 +448,7 @@ def _teacher_view(db, u):
          "created_at": u["created_at"], "last_login": u["last_login"],
          "permissions": [p for p in u["permissions"].split(",") if p]}
     d["class_ids"] = [r["class_id"] for r in db.execute("SELECT class_id FROM teacher_classes WHERE user_id=?", (u["id"],))]
+    d["student_ids"] = [r["student_id"] for r in db.execute("SELECT student_id FROM teacher_students WHERE user_id=?", (u["id"],))]
     return d
 
 
@@ -436,6 +467,25 @@ def _clean_class_ids(ctx, v):
             raise ApiError(400, "فصل غير موجود")
         ids.append(x)
     return sorted(set(ids))
+
+
+def _clean_student_ids(ctx, v):
+    if v is None:
+        return []
+    if not isinstance(v, list) or len(v) > 2000:
+        raise ApiError(400, "قائمة الطلاب غير صالحة")
+    ids = []
+    for x in v:
+        if not isinstance(x, int) or not ctx.db.execute("SELECT 1 FROM students WHERE id=?", (x,)).fetchone():
+            raise ApiError(400, "طالب غير موجود")
+        ids.append(x)
+    return sorted(set(ids))
+
+
+def _save_teacher_students(ctx, uid, sids):
+    ctx.db.execute("DELETE FROM teacher_students WHERE user_id=?", (uid,))
+    for sid in sids:
+        ctx.db.execute("INSERT INTO teacher_students(user_id,student_id) VALUES(?,?)", (uid, sid))
 
 
 @route("GET", "/api/teachers", "admin")
@@ -466,6 +516,7 @@ def api_teacher_add(ctx):
                          (name, role, logic.code_hash(ctx.db, code), perms, now_iso()))
     for cid in cids:
         ctx.db.execute("INSERT INTO teacher_classes(user_id,class_id) VALUES(?,?)", (cur.lastrowid, cid))
+    _save_teacher_students(ctx, cur.lastrowid, _clean_student_ids(ctx, b.get("student_ids")))
     log(ctx, "إنشاء حساب " + ("مشرف" if role == "admin" else "معلم"), name)
     return {"id": cur.lastrowid, "code": logic.fmt_code(code)}
 
@@ -497,6 +548,8 @@ def api_teacher_edit(ctx):
         ctx.db.execute("DELETE FROM teacher_classes WHERE user_id=?", (uid,))
         for cid in cids:
             ctx.db.execute("INSERT INTO teacher_classes(user_id,class_id) VALUES(?,?)", (uid, cid))
+    if "student_ids" in b:
+        _save_teacher_students(ctx, uid, _clean_student_ids(ctx, b["student_ids"]))
     if not active:
         ctx.db.execute("DELETE FROM sessions WHERE kind='user' AND subject_id=?", (uid,))
     log(ctx, "تعديل حساب", name)
@@ -541,20 +594,21 @@ def _student_list(ctx, class_id=None, q="", active=1):
         ids = [class_id]
     if not ids:
         return []
+    v, va = vis(ctx)
     since = d2s(logic.today() - dt.timedelta(days=7))
     sql = ("SELECT s.id,s.name,s.class_id,c.name class_name,s.phone,s.notes,s.active,s.created_at,"
            "COALESCE((SELECT SUM(amount) FROM points WHERE student_id=s.id),0) points,"
            "(SELECT MAX(date) FROM records WHERE student_id=s.id) last_record,"
            "(SELECT COUNT(*) FROM records WHERE student_id=s.id AND date>=?) records_7d "
-           "FROM students s JOIN classes c ON c.id=s.class_id WHERE s.class_id IN (%s) AND s.active=?" % ",".join("?" * len(ids)))
-    args = [since] + ids + [1 if active else 0]
+           "FROM students s JOIN classes c ON c.id=s.class_id WHERE s.class_id IN (%s) AND s.active=? AND %s" % (",".join("?" * len(ids)), v))
+    args = [since] + ids + [1 if active else 0] + va
     if q:
         sql += " AND s.name LIKE ?"
         args.append("%" + q.replace("%", "").replace("_", "") + "%")
     sql += " ORDER BY c.sort_order, c.id, s.name"
     items = rows(ctx.db.execute(sql, args))
     rk = {}
-    for cid in ids:
+    for cid in {it["class_id"] for it in items}:
         for it in logic.leaderboard(ctx.db, cid, "all"):
             rk[it["student_id"]] = it["rank"]
     for it in items:
@@ -585,6 +639,7 @@ def api_student_add(ctx):
     code = logic.new_unique_code(ctx.db)
     cur = ctx.db.execute("INSERT INTO students(name,class_id,code_hash,phone,notes,created_at) VALUES(?,?,?,?,?,?)",
                          (name, c["id"], logic.code_hash(ctx.db, code), _str(b, "phone", 0, 30), _str(b, "notes", 0, 500), now_iso()))
+    grant(ctx, cur.lastrowid, c["id"])
     log(ctx, "إضافة طالب", "%s - %s" % (name, c["name"]))
     return {"id": cur.lastrowid, "code": logic.fmt_code(code)}
 
@@ -611,6 +666,7 @@ def api_student_bulk(ctx):
         code = logic.new_unique_code(ctx.db)
         cur = ctx.db.execute("INSERT INTO students(name,class_id,code_hash,created_at) VALUES(?,?,?,?)",
                              (n, c["id"], logic.code_hash(ctx.db, code), now_iso()))
+        grant(ctx, cur.lastrowid, c["id"])
         created.append({"id": cur.lastrowid, "name": n, "code": logic.fmt_code(code)})
     log(ctx, "إضافة طلاب دفعة واحدة", "%d طالب - %s" % (len(created), c["name"]))
     return {"created": created, "skipped": skipped, "class_name": c["name"]}
@@ -626,6 +682,7 @@ def api_student_edit(ctx):
     if "class_id" in b and b["class_id"] != s["class_id"]:
         nc = get_class(ctx, _int(b, "class_id"))   # المعلم لا ينقل إلا إلى فصل ضمن صلاحياته
         cid = nc["id"]
+        grant(ctx, s["id"], cid)
     if _dup_name(ctx.db, cid, name, s["id"]):
         raise ApiError(409, "يوجد طالب بنفس الاسم في الفصل")
     active = int(bool(b.get("active", s["active"])))
@@ -833,8 +890,9 @@ def _asg_filters(ctx):
         ids = _scope_classes(ctx)
         if not ids:
             return None, None
-        sql += " AND s.class_id IN (%s)" % ",".join("?" * len(ids))
-        args += ids
+        v, va = vis(ctx)
+        sql += " AND " + v
+        args += va
         if ctx.q.get("class_id", "").isdigit():
             cid = int(ctx.q["class_id"])
             if cid not in ids:
@@ -887,7 +945,8 @@ def api_assignment_add(ctx):
             ids.append(get_student(ctx, x)["id"])
     elif b.get("class_id"):
         c = get_class(ctx, _int(b, "class_id"))
-        ids = [r["id"] for r in ctx.db.execute("SELECT id FROM students WHERE class_id=? AND active=1", (c["id"],))]
+        v, va = vis(ctx)
+        ids = [r["id"] for r in ctx.db.execute("SELECT s.id FROM students s WHERE s.class_id=? AND s.active=1 AND " + v, [c["id"]] + va)]
     if not ids:
         raise ApiError(400, "اختر الطلاب أو الفصل")
     for sid in ids:
@@ -975,7 +1034,8 @@ def api_attendance_bulk(ctx):
     settings = logic.get_settings(ctx.db)
     only_empty = bool(ctx.body.get("only_empty", True))
     n = 0
-    for r in ctx.db.execute("SELECT id FROM students WHERE class_id=? AND active=1", (c["id"],)).fetchall():
+    v, va = vis(ctx)
+    for r in ctx.db.execute("SELECT s.id FROM students s WHERE s.class_id=? AND s.active=1 AND " + v, [c["id"]] + va).fetchall():
         has = ctx.db.execute("SELECT 1 FROM attendance WHERE student_id=? AND date=?", (r["id"], date)).fetchone()
         if has and only_empty:
             continue
@@ -994,7 +1054,8 @@ def api_halaqa(ctx):
         raise ApiError(400, "اختر الفصل")
     c = get_class(ctx, int(ctx.q["class_id"]))
     date = _qdate(ctx.q, "date", d2s(logic.today()))
-    studs = rows(ctx.db.execute("SELECT id,name FROM students WHERE class_id=? AND active=1 ORDER BY name", (c["id"],)))
+    v, va = vis(ctx)
+    studs = rows(ctx.db.execute("SELECT s.id,s.name FROM students s WHERE s.class_id=? AND s.active=1 AND " + v + " ORDER BY s.name", [c["id"]] + va))
     att = {r["student_id"]: r["status"] for r in ctx.db.execute(
         "SELECT student_id,status FROM attendance WHERE date=? AND student_id IN (SELECT id FROM students WHERE class_id=?)", (date, c["id"]))}
     asg, rec = {}, {}
@@ -1064,9 +1125,18 @@ def api_leaderboard(ctx):
         if not ctx.q.get("class_id", "").isdigit():
             raise ApiError(400, "اختر الفصل")
         cid = get_class(ctx, int(ctx.q["class_id"]))["id"]
-    items = logic.leaderboard(ctx.db, cid, period)
+    partial = ctx.kind == "teacher" and scope == "class" and ctx.students and cid not in ctx.classes
+    mine = _visible_ids(ctx) if partial else None
+
+    def narrow(lst):
+        # فصل غير مسند بالكامل: لا يرى المعلم إلا طلابه، ويُعاد ترتيبهم فيما بينهم
+        if mine is None:
+            return lst
+        return logic._rank_rows([{k: v for k, v in it.items() if k != "rank"} for it in lst if it["student_id"] in mine])
+
+    items = narrow(logic.leaderboard(ctx.db, cid, period))
     if period == "all":
-        prev = logic.leaderboard(ctx.db, cid, "all", until=d2s(logic.today() - dt.timedelta(days=7)))
+        prev = narrow(logic.leaderboard(ctx.db, cid, "all", until=d2s(logic.today() - dt.timedelta(days=7))))
         pr = {x["student_id"]: x["rank"] for x in prev}
         any_prev = any(x["points"] > 0 for x in prev)
         for it in items:
@@ -1097,8 +1167,9 @@ def api_certs(ctx):
         ids = _scope_classes(ctx)
         if not ids:
             return {"certificates": []}
-        sql += " AND s.class_id IN (%s)" % ",".join("?" * len(ids))
-        args += ids
+        v, va = vis(ctx)
+        sql += " AND " + v
+        args += va
         if ctx.q.get("student_id", "").isdigit():
             get_student(ctx, ctx.q["student_id"])
             sql += " AND ce.student_id=?"
@@ -1148,42 +1219,48 @@ def api_dashboard(ctx):
     ids = _scope_classes(ctx)
     t = logic.today()
     ts = d2s(t)
-    out = {"today": ts, "classes": [], "totals": {}, "stars": [], "needs_follow": [], "unmarked_classes": 0}
+    out = {"today": ts, "classes": [], "totals": {}, "stars": [], "needs_follow": []}
     if not ids:
-        out["totals"] = {"students": 0, "records_today": 0, "present_today": 0, "week_points": 0}
+        out["totals"] = {"students": 0, "records_today": 0, "present_today": 0, "week_points": 0, "pages_week": 0}
         return out
-    ph = ",".join("?" * len(ids))
+    v, va = vis(ctx)
+    VS = "(SELECT s.id FROM students s WHERE s.active=1 AND " + v + ")"
     ws, we = logic.period_range("week", t)
     since = d2s(t - dt.timedelta(days=7))
+    q1 = lambda sql, a: ctx.db.execute(sql, a).fetchone()[0]
     tot = {}
-    tot["students"] = ctx.db.execute("SELECT COUNT(*) FROM students WHERE active=1 AND class_id IN (%s)" % ph, ids).fetchone()[0]
-    tot["records_today"] = ctx.db.execute("SELECT COUNT(*) FROM records WHERE date=? AND student_id IN (SELECT id FROM students WHERE class_id IN (%s))" % ph, [ts] + ids).fetchone()[0]
-    tot["present_today"] = ctx.db.execute("SELECT COUNT(*) FROM attendance WHERE date=? AND status IN ('present','late') AND student_id IN (SELECT id FROM students WHERE class_id IN (%s))" % ph, [ts] + ids).fetchone()[0]
-    tot["pages_week"] = ctx.db.execute("SELECT COALESCE(SUM(pages),0) FROM records WHERE date BETWEEN ? AND ? AND student_id IN (SELECT id FROM students WHERE class_id IN (%s))" % ph, [ws, we] + ids).fetchone()[0]
-    tot["week_points"] = ctx.db.execute("SELECT COALESCE(SUM(amount),0) FROM points WHERE date BETWEEN ? AND ? AND student_id IN (SELECT id FROM students WHERE class_id IN (%s))" % ph, [ws, we] + ids).fetchone()[0]
+    tot["students"] = q1("SELECT COUNT(*) FROM students s WHERE s.active=1 AND " + v, va)
+    tot["records_today"] = q1("SELECT COUNT(*) FROM records WHERE date=? AND student_id IN " + VS, [ts] + va)
+    tot["present_today"] = q1("SELECT COUNT(*) FROM attendance WHERE date=? AND status IN ('present','late') AND student_id IN " + VS, [ts] + va)
+    tot["pages_week"] = q1("SELECT COALESCE(SUM(pages),0) FROM records WHERE date BETWEEN ? AND ? AND student_id IN " + VS, [ws, we] + va)
+    tot["week_points"] = q1("SELECT COALESCE(SUM(amount),0) FROM points WHERE date BETWEEN ? AND ? AND student_id IN " + VS, [ws, we] + va)
     out["totals"] = tot
+    week_lb = {}
     for cid in ids:
         c = one(ctx.db.execute("SELECT id,name FROM classes WHERE id=?", (cid,)))
-        c["students"] = ctx.db.execute("SELECT COUNT(*) FROM students WHERE class_id=? AND active=1", (cid,)).fetchone()[0]
-        c["present_today"] = ctx.db.execute("SELECT COUNT(*) FROM attendance a JOIN students s ON s.id=a.student_id WHERE s.class_id=? AND a.date=? AND a.status IN ('present','late')", (cid, ts)).fetchone()[0]
-        c["marked_today"] = ctx.db.execute("SELECT COUNT(*) FROM attendance a JOIN students s ON s.id=a.student_id WHERE s.class_id=? AND a.date=?", (cid, ts)).fetchone()[0]
-        c["records_today"] = ctx.db.execute("SELECT COUNT(*) FROM records r JOIN students s ON s.id=r.student_id WHERE s.class_id=? AND r.date=?", (cid, ts)).fetchone()[0]
-        lb = logic.leaderboard(ctx.db, cid, "week")
-        c["top"] = lb[0] if lb and lb[0]["points"] > 0 else None
+        c["students"] = q1("SELECT COUNT(*) FROM students s WHERE s.class_id=? AND s.active=1 AND " + v, [cid] + va)
+        c["present_today"] = q1("SELECT COUNT(*) FROM attendance a JOIN students s ON s.id=a.student_id WHERE s.class_id=? AND a.date=? AND a.status IN ('present','late') AND s.id IN " + VS, [cid, ts] + va)
+        c["marked_today"] = q1("SELECT COUNT(*) FROM attendance a JOIN students s ON s.id=a.student_id WHERE s.class_id=? AND a.date=? AND s.id IN " + VS, [cid, ts] + va)
+        c["records_today"] = q1("SELECT COUNT(*) FROM records r JOIN students s ON s.id=r.student_id WHERE s.class_id=? AND r.date=? AND s.id IN " + VS, [cid, ts] + va)
+        week_lb[cid] = logic.leaderboard(ctx.db, cid, "week")
+        mine = [x for x in week_lb[cid] if x["points"] > 0 and (ctx.kind == "admin" or x["student_id"] in _visible_ids(ctx))]
+        c["top"] = mine[0] if mine else None
         out["classes"].append(c)
-    lb = []
-    for cid in ids:
-        lb += logic.leaderboard(ctx.db, cid, "week")
-    lb = [x for x in lb if x["points"] > 0]
+    vis_ids = None if ctx.kind == "admin" else _visible_ids(ctx)
+    lb = [x for cid in ids for x in week_lb[cid] if x["points"] > 0 and (vis_ids is None or x["student_id"] in vis_ids)]
     lb.sort(key=lambda x: (-x["points"], x["name"]))
     out["stars"] = lb[:5]
-    nf = rows(ctx.db.execute(
+    out["needs_follow"] = rows(ctx.db.execute(
         "SELECT s.id,s.name,c.name class_name,(SELECT MAX(date) FROM records WHERE student_id=s.id) last_record "
-        "FROM students s JOIN classes c ON c.id=s.class_id WHERE s.active=1 AND s.class_id IN (%s) "
+        "FROM students s JOIN classes c ON c.id=s.class_id WHERE s.active=1 AND " + v + " "
         "AND NOT EXISTS (SELECT 1 FROM records r WHERE r.student_id=s.id AND r.date>=?) AND s.created_at < ? "
-        "ORDER BY last_record IS NOT NULL, last_record LIMIT 12" % ph, ids + [since, now_iso()[:10] + "T00:00:00Z"]))
-    out["needs_follow"] = nf
+        "ORDER BY last_record IS NOT NULL, last_record LIMIT 12", va + [since, now_iso()[:10] + "T00:00:00Z"]))
     return out
+
+
+def _visible_ids(ctx):
+    v, va = vis(ctx)
+    return {r["id"] for r in ctx.db.execute("SELECT s.id FROM students s WHERE s.active=1 AND " + v, va)}
 
 
 def _report_range(ctx):
@@ -1206,8 +1283,9 @@ def api_report_class(ctx):
             raise ApiError(403, "هذا الفصل ليس ضمن صلاحياتك")
         ids = [cid]
     out = []
+    v, va = vis(ctx)
     for r in ctx.db.execute("SELECT s.id,s.name,c.name class_name FROM students s JOIN classes c ON c.id=s.class_id "
-                            "WHERE s.active=1 AND s.class_id IN (%s) ORDER BY c.sort_order, s.name" % (",".join("?" * len(ids)) or "NULL"), ids):
+                            "WHERE s.active=1 AND s.class_id IN (%s) AND %s ORDER BY c.sort_order, s.name" % (",".join("?" * len(ids)) or "NULL", v), ids + va):
         sid = r["id"]
         row = {"id": sid, "name": r["name"], "class_name": r["class_name"]}
         for t in TYPES:
@@ -1235,7 +1313,8 @@ def api_report_teachers(ctx):
     for u in ctx.db.execute("SELECT * FROM users ORDER BY role, name"):
         d = {"id": u["id"], "name": u["name"], "role": u["role"], "active": bool(u["active"]), "last_login": u["last_login"]}
         d["classes"] = [r["name"] for r in ctx.db.execute("SELECT c.name FROM classes c JOIN teacher_classes tc ON tc.class_id=c.id WHERE tc.user_id=?", (u["id"],))]
-        d["students"] = ctx.db.execute("SELECT COUNT(*) FROM students WHERE active=1 AND class_id IN (SELECT class_id FROM teacher_classes WHERE user_id=?)", (u["id"],)).fetchone()[0]
+        d["students"] = ctx.db.execute("SELECT COUNT(*) FROM students s WHERE s.active=1 AND (s.class_id IN (SELECT class_id FROM teacher_classes WHERE user_id=?) "
+                                       "OR s.id IN (SELECT student_id FROM teacher_students WHERE user_id=?))", (u["id"], u["id"])).fetchone()[0]
         r = ctx.db.execute("SELECT COUNT(*) c, COALESCE(SUM(pages),0) p, MAX(created_at) last FROM records WHERE teacher_id=? AND date BETWEEN ? AND ?", (u["id"], start, end)).fetchone()
         d["records"], d["pages"], d["last_activity"] = r["c"], r["p"], r["last"]
         d["assignments"] = ctx.db.execute("SELECT COUNT(*) FROM assignments WHERE teacher_id=? AND date BETWEEN ? AND ?", (u["id"], start, end)).fetchone()[0]

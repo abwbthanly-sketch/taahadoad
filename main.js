@@ -8,6 +8,10 @@ document.addEventListener('change', e => {
   const el = e.target.closest('[data-change]');
   if (el && CHG[el.dataset.change]) CHG[el.dataset.change](el, e);
 });
+document.addEventListener('input', e => {
+  const el = e.target.closest('[data-input]');
+  if (el && CHG[el.dataset.input]) CHG[el.dataset.input](el, e);
+});
 document.addEventListener('submit', e => {
   const f = e.target.closest('form[data-form]');
   if (f) { e.preventDefault(); if (FORM[f.dataset.form]) FORM[f.dataset.form](f, e); }

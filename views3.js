@@ -127,26 +127,36 @@ const className = id => (S.classes.find(c => c.id === id) || {}).name || '';
 function teachersView() {
   return html`${pageHead('المعلمون والمشرفون', html`<button class="btn" data-act="tc-new">${icon('plus')} إضافة معلم</button>`)}
   <div class="card">${TC.list.length ? html`<div class="tbl-wrap"><table class="tbl"><thead><tr><th>الاسم</th><th>الدور</th><th>الفصول</th><th class="hide-m">الصلاحيات</th><th class="hide-m">آخر دخول</th><th></th></tr></thead><tbody>${TC.list.map(t => html`<tr><td><b>${t.name}</b>${t.active ? '' : html` <span class="chip red">موقوف</span>`}</td><td>${t.role === 'admin' ? html`<span class="chip gold">مشرف عام</span>` : html`<span class="chip">معلم</span>`}</td>
-    <td>${t.role === 'admin' ? 'جميع الفصول' : t.class_ids.length ? t.class_ids.map(className).join('، ') : html`<span class="muted">لم يُسنَد فصل</span>`}</td><td class="hide-m small">${t.role === 'admin' ? 'كاملة' : t.permissions.length + ' من ' + Object.keys(TC.perms).length}</td><td class="hide-m small">${t.last_login ? relDay(t.last_login.slice(0, 10)) : 'لم يدخل بعد'}</td>
+    <td>${t.role === 'admin' ? 'جميع الفصول' : [t.class_ids.length ? t.class_ids.map(className).join('، ') : '', t.student_ids && t.student_ids.length ? html`<div class="tiny muted">+ ${t.student_ids.length} طالب مخصص</div>` : ''].some(x => x) ? html`${t.class_ids.map(className).join('، ')}${t.student_ids && t.student_ids.length ? html`<div class="tiny muted">${t.class_ids.length ? '+ ' : ''}${t.student_ids.length} طالب مخصص</div>` : ''}` : html`<span class="muted">لم يُسنَد فصل ولا طلاب</span>`}</td><td class="hide-m small">${t.role === 'admin' ? 'كاملة' : t.permissions.length + ' من ' + Object.keys(TC.perms).length}</td><td class="hide-m small">${t.last_login ? relDay(t.last_login.slice(0, 10)) : 'لم يدخل بعد'}</td>
     <td><div class="row" style="flex-wrap:nowrap;gap:4px"><button class="btn sm sec iconbtn" data-act="tc-edit" data-id="${t.id}" aria-label="تعديل" title="تعديل">${icon('edit')}</button><button class="btn sm sec iconbtn" data-act="tc-reset" data-id="${t.id}" aria-label="كود جديد" title="كود دخول جديد">${icon('key')}</button><button class="btn sm danger iconbtn" data-act="tc-del" data-id="${t.id}" aria-label="حذف" title="حذف">${icon('trash')}</button></div></td></tr>`)}</tbody></table></div>` : emptyState('لا يوجد معلمون')}</div>
   <p class="hint">الكود يُعرض مرة واحدة عند الإنشاء أو إعادة التوليد، ويُخزَّن مُشفَّرًا. لا يرى المعلم إلا الفصول المسندة إليه.</p>`;
 }
-function openTeacherModal(t) {
+async function openTeacherModal(t) {
+  let all = []; try { all = (await GET('/api/students')).students; } catch (e) { errToast(e); }
+  const sel = new Set(t ? t.student_ids || [] : []), cls = new Set(t ? t.class_ids : []);
+  const groups = S.classes.map(c => ({ c, list: all.filter(x => x.class_id === c.id) })).filter(g => g.list.length);
+  const picker = html`<div class="field"><label class="f">طلاب يسمّعون عنده (اختيار طلاب بعينهم، بصرف النظر عن الفصل)</label>
+    ${all.length ? html`<input type="search" data-input="tc-filter" placeholder="ابحث باسم الطالب…" style="margin-bottom:8px" aria-label="بحث في الطلاب"><div class="picker" id="tc-picker">${groups.map(g => html`<div class="grp"><span>${g.c.name} (${g.list.length})</span><button type="button" class="btn sm sec" data-act="tc-pick-all" data-c="${g.c.id}">تحديد/إلغاء الكل</button></div>${g.list.map(x => html`<label class="it" data-n="${x.name}"><input type="checkbox" name="student_ids[]" value="${x.id}" data-c="${x.class_id}" ${sel.has(x.id) ? 'checked' : ''}> ${x.name}${cls.has(x.class_id) ? html`<span class="via">ضمن فصله</span>` : ''}</label>`)}`)}</div>` : html`<div class="muted small">لا يوجد طلاب بعد.</div>`}
+    <p class="hint" style="margin-bottom:0">المعلم يرى ويسجّل لهؤلاء الطلاب فقط (إضافة إلى فصوله المسندة إن وُجدت). يمكن تغيير الاختيار في أي وقت.</p></div>`;
   openModal({
     title: t ? 'تعديل حساب' : 'إضافة معلم', wide: true, body: html`<form data-form="teacher" data-id="${t ? t.id : ''}">
     <div class="cols2"><div class="field"><label class="f">الاسم</label><input name="name" type="text" required minlength="2" maxlength="80" value="${t ? t.name : ''}" placeholder="الأستاذ …"></div>
     <div class="field"><label class="f">الدور</label><select name="role"><option value="teacher" ${!t || t.role === 'teacher' ? 'selected' : ''}>معلم حلقة</option><option value="admin" ${t && t.role === 'admin' ? 'selected' : ''}>مشرف عام (صلاحيات كاملة)</option></select></div></div>
     <div class="field"><label class="f">الفصول التي يشرف عليها</label><div class="chips">${S.classes.map(c => html`<label class="chip" style="cursor:pointer"><input type="checkbox" name="class_ids[]" value="${c.id}" ${t && t.class_ids.includes(c.id) ? 'checked' : ''}> ${c.name}</label>`)}</div></div>
+    ${picker}
     <div class="field"><label class="f">الصلاحيات (للمعلم فقط)</label>${Object.entries(TC.perms).map(([k, v]) => html`<label class="small row" style="gap:8px;margin:3px 0"><input type="checkbox" name="permissions[]" value="${k}" ${(t ? t.permissions.includes(k) : true) ? 'checked' : ''}> ${v}</label>`)}</div>
     ${t ? html`<label class="small row" style="gap:8px"><input type="checkbox" name="active" ${t.active ? 'checked' : ''}> الحساب فعّال (أزل العلامة لإيقاف دخوله)</label>` : html`<div class="field"><label class="f">كود الدخول (اتركه فارغًا لتوليد كود عشوائي آمن)</label><input name="code" type="text" class="ltr" maxlength="20" autocomplete="off" placeholder="اختياري: 6–20 حرفًا/رقمًا"></div>`}
     <div class="err" hidden role="alert"></div><div class="row"><button class="btn">${t ? 'حفظ' : 'إنشاء الحساب'}</button><button type="button" class="btn sec" data-act="close-modal">إلغاء</button></div></form>`
   });
 }
+CHG['tc-filter'] = el => { const q = el.value.trim(); $$('#tc-picker label.it').forEach(l => { l.hidden = !!q && !l.dataset.n.includes(q); }); };
+ACT['tc-pick-all'] = el => { const bs = $$(`#tc-picker input[data-c="${el.dataset.c}"]`).filter(b => !b.closest('label').hidden); const on = bs.some(b => !b.checked); bs.forEach(b => { b.checked = on; }); };
+CHG['set-theme-pick'] = el => { $$('.swatches .swatch').forEach(l => l.classList.toggle('on', l.contains(el))); };
 ACT['tc-new'] = () => openTeacherModal(null);
 ACT['tc-edit'] = el => openTeacherModal(TC.list.find(t => t.id === +el.dataset.id));
 FORM.teacher = async f => {
   const err = $('.err', f); err.hidden = true; const id = f.dataset.id, o = formObj(f);
-  const body = { name: o.name, role: o.role, class_ids: (o.class_ids || []).map(Number), permissions: o.permissions || [] };
+  const body = { name: o.name, role: o.role, class_ids: (o.class_ids || []).map(Number), permissions: o.permissions || [], student_ids: (o.student_ids || []).map(Number) };
   if (id) body.active = !!o.active; else if (o.code) body.code = o.code;
   await busy($('.btn', f), async () => {
     try {
@@ -203,6 +213,7 @@ function settingsView(s) {
     <div class="field"><label class="f">اسم التطبيق</label><input name="app_name" type="text" required maxlength="40" value="${s.app_name}"></div><div class="field"><label class="f">اسم المشرف (على الشهادات)</label><input name="supervisor_name" type="text" required maxlength="80" value="${s.supervisor_name}"></div></div>
     <div class="cols2"><div class="field"><label class="f">فرق التوقيت عن UTC (الرياض = 3)</label><input name="tz_offset" type="number" min="-12" max="14" value="${s.tz_offset}"></div>
     <div class="field"><label class="f">أيام العطلة الأسبوعية (لا تقطع سلسلة الأيام المتتالية)</label><div class="chips">${WEEKDAYS.map((d, i) => html`<label class="chip" style="cursor:pointer"><input type="checkbox" name="wd[]" value="${i}" ${s.weekend_days.includes(i) ? 'checked' : ''}> ${d}</label>`)}</div></div></div>
+    <div class="field"><label class="f">اللون الافتراضي للتطبيق (يستطيع كل مستخدم تغيير لونه من قائمة المظهر)</label><div class="swatches">${THEMES.map(t => html`<label class="swatch ${(s.theme || 'emerald') === t[0] ? 'on' : ''}"><input type="radio" name="theme" data-change="set-theme-pick" value="${t[0]}" ${(s.theme || 'emerald') === t[0] ? 'checked' : ''} hidden><i style="background:${t[2]}"></i>${t[1]}</label>`)}</div></div>
     <div class="err" hidden role="alert"></div><button class="btn">حفظ</button></form>
   <form class="card" data-form="set-points"><h3>نظام النقاط</h3><p class="hint" style="margin-top:0">نقاط الإنجاز = عدد الأوجه × نقاط الوجه × معامل التقدير (مع تقريب). تُحتسب النقاط الجديدة بالقيم الحالية، ولا تتغير نقاط الإنجازات القديمة إلا إن عُدِّلت.</p>
     <div class="cols3">${Object.entries(TYPE).map(([k, v]) => html`<div class="field"><label class="f">نقاط وجه ${v}</label><input name="r_${k}" type="number" min="0" max="1000" value="${pr[k]}" required></div>`)}</div>
@@ -216,7 +227,7 @@ function settingsView(s) {
 FORM['set-general'] = async f => {
   const err = $('.err', f); err.hidden = true; const o = formObj(f);
   await busy($('.btn', f), async () => {
-    try { await PUT('/api/settings', { school_name: o.school_name, app_name: o.app_name, supervisor_name: o.supervisor_name, tz_offset: +o.tz_offset, weekend_days: (o.wd || []).map(Number) }); await App.loadMe(); App.showApp(); toast('تم حفظ الإعدادات'); }
+    try { await PUT('/api/settings', { school_name: o.school_name, app_name: o.app_name, supervisor_name: o.supervisor_name, tz_offset: +o.tz_offset, weekend_days: (o.wd || []).map(Number), theme: o.theme || 'emerald' }); await App.loadMe(); App.showApp(); toast('تم حفظ الإعدادات'); }
     catch (e) { err.textContent = e.message; err.hidden = false; }
   });
 };

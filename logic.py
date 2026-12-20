@@ -14,6 +14,7 @@ DEFAULT_SETTINGS = {
     "app_name": "تعاهدوا",
     "school_name": "مدرسة أبي محجن الثقفي",
     "supervisor_name": "المشرف العام",
+    "theme": "emerald",
     "tz_offset": 3,                      # توقيت الرياض
     "weekend_days": [4, 5],              # الجمعة والسبت (Mon=0 ... Sun=6)
     "points_rates": {"hifz": 10, "muraja": 5, "tilawa": 3},   # نقاط لكل وجه
@@ -25,7 +26,7 @@ DEFAULT_SETTINGS = {
         {"name": "متقن", "at": 700}, {"name": "متميز", "at": 1500}, {"name": "نجم الحلقة", "at": 3000},
     ],
 }
-PUBLIC_KEYS = ["app_name", "school_name", "supervisor_name", "weekend_days",
+PUBLIC_KEYS = ["theme", "app_name", "school_name", "supervisor_name", "weekend_days",
                "points_rates", "rating_factors", "points_attendance", "points_homework_bonus", "levels"]
 
 _tz = {"offset": 3}

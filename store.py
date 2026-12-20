@@ -4,7 +4,7 @@ import os
 import sqlite3
 import datetime as dt
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -31,6 +31,12 @@ CREATE TABLE IF NOT EXISTS teacher_classes (
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   class_id INTEGER NOT NULL REFERENCES classes(id) ON DELETE CASCADE,
   PRIMARY KEY (user_id, class_id)
+);
+
+CREATE TABLE IF NOT EXISTS teacher_students (
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  student_id INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+  PRIMARY KEY (user_id, student_id)
 );
 
 CREATE TABLE IF NOT EXISTS students (

@@ -59,7 +59,7 @@ function icon(n, cls = '') { return raw(`<svg class="icon ${cls}" viewBox="0 0 2
 
 const LOGO = `<svg viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="lg1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e9cf7e"/><stop offset="1" stop-color="#b8902f"/></linearGradient></defs>
 <g><rect x="14" y="14" width="72" height="72" rx="6" fill="url(#lg1)"/><rect x="14" y="14" width="72" height="72" rx="6" fill="url(#lg1)" transform="rotate(45 50 50)"/></g>
-<circle cx="50" cy="50" r="27" fill="#0f5c4d"/><circle cx="50" cy="50" r="27" fill="none" stroke="#f4e7b4" stroke-width="1.5"/>
+<circle cx="50" cy="50" r="27" style="fill:var(--g800)"/><circle cx="50" cy="50" r="27" fill="none" stroke="#f4e7b4" stroke-width="1.5"/>
 <path d="M32 58c0-9 6-14 14-14 3 0 6 1 8 3-8 1-12 6-12 12 0 4 2 7 5 9-9 1-15-3-15-10z" fill="#f4e7b4" transform="translate(4 -4)"/>
 <path d="M50 60l-9-3v-10l9 3 9-3v10z" fill="#fff" opacity=".95" transform="translate(0 6)"/><path d="M50 51v10" stroke="#0f5c4d" stroke-width="1.5" transform="translate(0 6)"/></svg>`;
 

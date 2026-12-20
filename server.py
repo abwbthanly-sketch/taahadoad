@@ -149,8 +149,11 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("X-Frame-Options", "DENY")
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("Content-Security-Policy",
-                         "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; "
-                         "script-src 'self'; font-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+                         "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+                         "script-src 'self'; font-src 'self' data: https://fonts.gstatic.com; "
+                         "connect-src 'self' https://api.alquran.cloud https://cdn.jsdelivr.net; "
+                         "media-src 'self' https://everyayah.com https://cdn.islamic.network; "
+                         "frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
         for k, v in (extra or {}).items():
             self.send_header(k, v)
         self.end_headers()
@@ -246,6 +249,7 @@ class Handler(BaseHTTPRequestHandler):
             ctx.token, ctx.set_cookie = self.cookie_token(), None
             ctx.kind = ctx.uid = ctx.name = None
             ctx.perms, ctx.classes, ctx.teacher_ref = set(), set(), None
+            ctx.students, ctx.partial = set(), set()
             logic.get_settings(db)
             self.resolve_auth(ctx)
 
@@ -304,6 +308,8 @@ class Handler(BaseHTTPRequestHandler):
             ctx.teacher_ref = u["id"]
             ctx.perms = {p for p in u["permissions"].split(",") if p}
             ctx.classes = {r["class_id"] for r in db.execute("SELECT class_id FROM teacher_classes WHERE user_id=?", (u["id"],))}
+            ctx.students = {r["student_id"] for r in db.execute("SELECT student_id FROM teacher_students WHERE user_id=?", (u["id"],))}
+            ctx.partial = {r["class_id"] for r in db.execute("SELECT DISTINCT s.class_id FROM students s JOIN teacher_students ts ON ts.student_id=s.id WHERE ts.user_id=?", (u["id"],))} - ctx.classes
         else:
             st = db.execute("SELECT * FROM students WHERE id=? AND active=1", (s["subject_id"],)).fetchone()
             if not st:

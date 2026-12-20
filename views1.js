@@ -11,6 +11,7 @@ const pageHead = (title, actions = '') => html`<div class="page-head"><h1>${titl
 const App = {
   async boot() {
     try { const pub = await GET('/api/public'); App.pub = pub; document.title = pub.app_name + ' — ' + pub.school_name; } catch (e) { App.pub = { app_name: 'تعاهدوا', school_name: '' }; }
+    applyLook();
     try { await App.loadMe(); App.showApp(); } catch (e) { App.showLogin(); }
   },
   async loadMe() {
@@ -18,6 +19,7 @@ const App = {
     S.classes = me.role === 'student' ? [{ id: me.class_id, name: me.class_name }] : me.classes;
     if (!S.quran) S.quran = (await GET('/api/quran')).surahs;
     document.title = S.cfg.app_name + ' — ' + S.cfg.school_name;
+    applyLook();
   },
   showLogin(msg) {
     const p = App.pub || { app_name: 'تعاهدوا', school_name: '' };
@@ -35,7 +37,7 @@ const App = {
     const r = S.me.role;
     const items = App.navItems();
     const link = (it, cls) => `<a href="${it[0]}" data-nav="${it[0]}" class="${cls || ''}">${icon(it[1])}<span>${esc(it[2])}</span></a>`;
-    const primary = r === 'student' ? items : items.filter(i => ['#/home', '#/halaqa', '#/students', '#/leaderboard'].includes(i[0]));
+    const primary = r === 'student' ? items : items.filter(i => ['#/home', '#/halaqa', '#/students', '#/quran'].includes(i[0]));
     const more = r === 'student' ? [] : items.filter(i => !primary.includes(i));
     $('#root').innerHTML = `<div class="app">
       <aside class="side"><div class="brand">${LOGO}<div><b>${esc(S.cfg.app_name)}</b><span>${esc(S.cfg.school_name)}</span></div></div>
@@ -49,8 +51,8 @@ const App = {
   },
   navItems() {
     const r = S.me.role;
-    if (r === 'student') return [['#/me', 'home', 'الرئيسية'], ['#/me/assignments', 'clipboard', 'واجباتي'], ['#/me/records', 'book', 'سجلي'], ['#/leaderboard', 'trophy', 'الترتيب'], ['#/me/certs', 'award', 'شهاداتي']];
-    const it = [['#/home', 'home', 'الرئيسية'], ['#/halaqa', 'mosque', 'حلقة اليوم'], ['#/students', 'users', 'الطلاب'], ['#/homework', 'clipboard', 'الواجبات'], ['#/leaderboard', 'trophy', 'الترتيب'], ['#/certs', 'award', 'الشهادات']];
+    if (r === 'student') return [['#/me', 'home', 'الرئيسية'], ['#/me/assignments', 'clipboard', 'واجباتي'], ['#/me/records', 'book', 'سجلي'], ['#/quran', 'book', 'المصحف'], ['#/leaderboard', 'trophy', 'الترتيب'], ['#/me/certs', 'award', 'شهاداتي']];
+    const it = [['#/home', 'home', 'الرئيسية'], ['#/halaqa', 'mosque', 'حلقة اليوم'], ['#/students', 'users', 'الطلاب'], ['#/homework', 'clipboard', 'الواجبات'], ['#/quran', 'book', 'المصحف'], ['#/leaderboard', 'trophy', 'الترتيب'], ['#/certs', 'award', 'الشهادات']];
     if (can('reports')) it.push(['#/reports', 'chart', 'التقارير']);
     if (r === 'admin') it.push(['#/teachers', 'shield', 'المعلمون'], ['#/classes', 'grid', 'الفصول'], ['#/settings', 'settings', 'الإعدادات']);
     return it;
@@ -95,7 +97,7 @@ ACT['close-modal'] = () => { while (modals.length) modals[modals.length - 1].clo
 function toggleMenu() {
   const old = $('.menu'); if (old) { old.remove(); return; }
   const m = document.createElement('div'); m.className = 'menu';
-  m.innerHTML = `${S.me.role !== 'student' ? `<button data-act="my-account">${val(icon('key'))} حسابي وكود الدخول</button>` : ''}<button data-act="logout">${val(icon('logout'))} تسجيل الخروج</button>`;
+  m.innerHTML = `<button data-act="appearance">${val(icon('settings'))} المظهر والخط</button>${S.me.role !== 'student' ? `<button data-act="my-account">${val(icon('key'))} حسابي وكود الدخول</button>` : ''}<button data-act="logout">${val(icon('logout'))} تسجيل الخروج</button>`;
   document.body.appendChild(m);
 }
 document.addEventListener('click', e => { const chip = e.target.closest('#userchip'); const menu = e.target.closest('.menu'); if (chip) toggleMenu(); else if (!menu || e.target.closest('.menu button')) { const o = $('.menu'); if (o) o.remove(); } });
@@ -159,7 +161,7 @@ function stuCard(s) {
   return html`<div class="card stu-card" id="stu-${s.id}">
     <div class="stu-head"><span class="avatar">${initial(s.name)}</span><a href="#/student/${s.id}"><b>${s.name}</b></a>${s.points_today ? html`<span class="chip gold">${s.points_today > 0 ? '+' : ''}${s.points_today} اليوم</span>` : ''}
       <div class="grow"></div><div class="att" role="group" aria-label="الحضور">${Object.entries(ATT).map(([k, v]) => html`<button data-act="att" data-sid="${s.id}" data-s="${k}" class="${s.attendance === k ? 'on' : ''}" aria-pressed="${s.attendance === k}">${v}</button>`)}</div></div>
-    ${s.assignments.map(a => html`<div class="asg ${a.status}">${typeChip(a.type)}<span class="grow">${rangeText(a) || a.notes || 'واجب'}${a.pages ? html` <span class="muted small">(${fnum(a.pages)} وجه)</span>` : ''}${a.overdue ? html` <span class="chip amber">من ${fmtDs(a.date)}</span>` : ''}${a.notes && rangeText(a) ? html`<div class="tiny muted">${a.notes}</div>` : ''}</span>${asgChip(a.status)}
+    ${s.assignments.map(a => html`<div class="asg ${a.status}">${typeChip(a.type)}<span class="grow">${rangeText(a) || a.notes || 'واجب'}${mlink(a)}${a.pages ? html` <span class="muted small">(${fnum(a.pages)} وجه)</span>` : ''}${a.overdue ? html` <span class="chip amber">من ${fmtDs(a.date)}</span>` : ''}${a.notes && rangeText(a) ? html`<div class="tiny muted">${a.notes}</div>` : ''}</span>${asgChip(a.status)}
       ${a.status === 'pending' ? html`<button class="btn sm" data-act="rec-asg" data-sid="${s.id}" data-aid="${a.id}">${icon('check')} تسجيل</button><button class="btn sm danger" data-act="asg-missed" data-aid="${a.id}">لم يُنجِز</button>` : ''}
       ${a.status === 'missed' ? html`<button class="btn sm sec" data-act="asg-pending" data-aid="${a.id}">إعادة</button>` : ''}</div>`)}
     ${s.records.map(r => html`<div class="rec">${typeChip(r.type)}<span class="grow">${rangeText(r) || ''} <span class="muted small">· ${fnum(r.pages)} وجه</span>${r.mistakes ? html` <span class="chip red">${r.mistakes} أخطاء</span>` : ''}</span>${ratingChip(r.rating)}${r.completion === 'partial' ? html`<span class="chip amber">جزئي</span>` : ''}<span class="chip gold">+${r.points}</span>
