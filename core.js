@@ -102,6 +102,7 @@ function rangeText(r) {
   if (r.from_surah === r.to_surah) return `سورة ${surahName(r.from_surah)}: ${r.from_ayah}${r.to_ayah !== r.from_ayah ? ' – ' + r.to_ayah : ''}`;
   return `من ${surahName(r.from_surah)} ${r.from_ayah} إلى ${surahName(r.to_surah)} ${r.to_ayah}`;
 }
+const asgMeta = a => (a.pages || a.reviewer || a.listener) ? html`<div class="asg-meta">${a.pages ? html`<span><i>الوجه</i> ${fnum(a.pages)}</span>` : ''}${a.reviewer ? html`<span><i>المراجع</i> ${a.reviewer}</span>` : ''}${a.listener ? html`<span><i>الشيخ المسمِّع</i> ${a.listener}</span>` : ''}</div>` : '';
 const typeChip = t => html`<span class="chip t-${t}">${TYPE[t]}</span>`;
 const ratingChip = r => html`<span class="chip ${r >= 4 ? '' : r === 3 ? 'blue' : r === 2 ? 'amber' : 'red'}">${RATING[r]}</span>`;
 const asgChip = s => html`<span class="chip ${s === 'done' ? '' : s === 'partial' ? 'amber' : s === 'missed' ? 'red' : 'gold'}">${AST[s]}</span>`;

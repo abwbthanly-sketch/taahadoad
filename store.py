@@ -4,7 +4,7 @@ import os
 import sqlite3
 import datetime as dt
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -77,6 +77,8 @@ CREATE TABLE IF NOT EXISTS assignments (
   from_surah INTEGER, from_ayah INTEGER, to_surah INTEGER, to_ayah INTEGER,
   pages REAL,
   notes TEXT NOT NULL DEFAULT '',
+  reviewer TEXT NOT NULL DEFAULT '',
+  listener TEXT NOT NULL DEFAULT '',
   status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','done','partial','missed')),
   teacher_id INTEGER,
   created_at TEXT NOT NULL
@@ -153,6 +155,10 @@ def init(path):
     conn.executescript(SCHEMA)
     ver = conn.execute("PRAGMA user_version").fetchone()[0]
     if ver < SCHEMA_VERSION:
+        cols = [r[1] for r in conn.execute("PRAGMA table_info(assignments)")]
+        for c in ("reviewer", "listener"):
+            if c not in cols:
+                conn.execute("ALTER TABLE assignments ADD COLUMN %s TEXT NOT NULL DEFAULT ''" % c)
         # مكان الترقيات المستقبلية: if ver < 2: conn.execute("ALTER TABLE ...")
         conn.execute("PRAGMA user_version = %d" % SCHEMA_VERSION)
     conn.commit()

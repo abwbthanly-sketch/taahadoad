@@ -324,3 +324,13 @@ html[data-size="s"] body { font-size: 14.5px; } html[data-size="l"] body { font-
 }
 .mplayer .now:empty { display: none; }
 @media (min-width: 901px) { .mplayer { inset-inline-end: 250px; } }
+
+/* تحسين عرض النقاط */
+.chip.gold { font-family: var(--font-head); font-weight: 700; font-size: 1rem; letter-spacing: .02em; padding: 3px 13px; border: 1px solid var(--gold-l); line-height: 1.6; }
+.chip.gold.num, .rank-badge, .pod .pts, .kpi b, .stat b { font-variant-numeric: lining-nums tabular-nums; }
+.pod .pts { font-size: 1.6rem; line-height: 1.4; }
+.lb-row .chip.gold { font-size: 1.05rem; min-width: 70px; justify-content: center; }
+/* بيانات الواجب */
+.asg-meta { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.asg-meta span { background: var(--surface, #fff); border: 1px solid var(--gold-l); border-radius: 8px; padding: 0 9px; font-size: .82rem; font-weight: 600; color: var(--g800); line-height: 1.7; }
+.asg-meta i { font-style: normal; color: var(--gold-d); font-weight: 800; margin-inline-end: 4px; }

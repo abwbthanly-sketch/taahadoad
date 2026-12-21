@@ -161,7 +161,7 @@ function stuCard(s) {
   return html`<div class="card stu-card" id="stu-${s.id}">
     <div class="stu-head"><span class="avatar">${initial(s.name)}</span><a href="#/student/${s.id}"><b>${s.name}</b></a>${s.points_today ? html`<span class="chip gold">${s.points_today > 0 ? '+' : ''}${s.points_today} اليوم</span>` : ''}
       <div class="grow"></div><div class="att" role="group" aria-label="الحضور">${Object.entries(ATT).map(([k, v]) => html`<button data-act="att" data-sid="${s.id}" data-s="${k}" class="${s.attendance === k ? 'on' : ''}" aria-pressed="${s.attendance === k}">${v}</button>`)}</div></div>
-    ${s.assignments.map(a => html`<div class="asg ${a.status}">${typeChip(a.type)}<span class="grow">${rangeText(a) || a.notes || 'واجب'}${mlink(a)}${a.pages ? html` <span class="muted small">(${fnum(a.pages)} وجه)</span>` : ''}${a.overdue ? html` <span class="chip amber">من ${fmtDs(a.date)}</span>` : ''}${a.notes && rangeText(a) ? html`<div class="tiny muted">${a.notes}</div>` : ''}</span>${asgChip(a.status)}
+    ${s.assignments.map(a => html`<div class="asg ${a.status}">${typeChip(a.type)}<span class="grow">${rangeText(a) || a.notes || 'واجب'}${mlink(a)}${a.pages ? html` <span class="muted small">(${fnum(a.pages)} وجه)</span>` : ''}${asgMeta(a)}${a.overdue ? html` <span class="chip amber">من ${fmtDs(a.date)}</span>` : ''}${a.notes && rangeText(a) ? html`<div class="tiny muted">${a.notes}</div>` : ''}</span>${asgChip(a.status)}
       ${a.status === 'pending' ? html`<button class="btn sm" data-act="rec-asg" data-sid="${s.id}" data-aid="${a.id}">${icon('check')} تسجيل</button><button class="btn sm danger" data-act="asg-missed" data-aid="${a.id}">لم يُنجِز</button>` : ''}
       ${a.status === 'missed' ? html`<button class="btn sm sec" data-act="asg-pending" data-aid="${a.id}">إعادة</button>` : ''}</div>`)}
     ${s.records.map(r => html`<div class="rec">${typeChip(r.type)}<span class="grow">${rangeText(r) || ''} <span class="muted small">· ${fnum(r.pages)} وجه</span>${r.mistakes ? html` <span class="chip red">${r.mistakes} أخطاء</span>` : ''}</span>${ratingChip(r.rating)}${r.completion === 'partial' ? html`<span class="chip amber">جزئي</span>` : ''}<span class="chip gold">+${r.points}</span>
@@ -265,6 +265,8 @@ async function openAssignModal({ student, classId, date, onSaved }) {
         <div id="asg-range" hidden><div class="field">${ayahFields('from', 1, 1)}</div><div class="field">${ayahFields('to', 1, 7)}</div></div></div>
       <div class="cols2"><div class="field"><label class="f">المقدار بالأوجه (اختياري)</label><input name="pages" type="number" step="0.25" min="0.25" max="604"></div>
       <div class="field"><label class="f">وصف / ملاحظة</label><input name="notes" type="text" maxlength="500" placeholder="مثال: مراجعة جزء عم"></div></div>
+      <div class="cols2"><div class="field"><label class="f">المراجع (من يراجع للطالب)</label><input name="reviewer" type="text" maxlength="80" placeholder="اسم المراجع"></div>
+      <div class="field"><label class="f">الشيخ المسمِّع</label><input name="listener" type="text" maxlength="80" placeholder="اسم الشيخ"></div></div>
       <div class="err" hidden role="alert"></div>
       <div class="row"><button class="btn">إضافة الواجب</button><button type="button" class="btn sec" data-act="close-modal">إلغاء</button></div></form>`
   });
@@ -282,7 +284,7 @@ async function loadAsgStudents(f) {
 }
 FORM.assign = async f => {
   const err = $('.err', f); err.hidden = true;
-  const body = { type: f.type.value, date: f.date.value, notes: f.notes.value };
+  const body = { type: f.type.value, date: f.date.value, notes: f.notes.value, reviewer: f.reviewer.value.trim(), listener: f.listener.value.trim() };
   if (f.pages.value) body.pages = parseFloat(f.pages.value);
   if (f.has_range.checked) Object.assign(body, { from_surah: +f.from_surah.value, from_ayah: +f.from_ayah.value, to_surah: +f.to_surah.value, to_ayah: +f.to_ayah.value });
   if (f.dataset.sid) body.student_ids = [+f.dataset.sid];
