@@ -164,7 +164,7 @@ function stuCard(s) {
     ${s.assignments.map(a => html`<div class="asg ${a.status}">${typeChip(a.type)}<span class="grow">${rangeText(a) || a.notes || 'واجب'}${mlink(a)}${a.pages ? html` <span class="muted small">(${fnum(a.pages)} وجه)</span>` : ''}${asgMeta(a)}${a.overdue ? html` <span class="chip amber">من ${fmtDs(a.date)}</span>` : ''}${a.notes && rangeText(a) ? html`<div class="tiny muted">${a.notes}</div>` : ''}</span>${asgChip(a.status)}
       ${a.status === 'pending' ? html`<button class="btn sm" data-act="rec-asg" data-sid="${s.id}" data-aid="${a.id}">${icon('check')} تسجيل</button><button class="btn sm danger" data-act="asg-missed" data-aid="${a.id}">لم يُنجِز</button>` : ''}
       ${a.status === 'missed' ? html`<button class="btn sm sec" data-act="asg-pending" data-aid="${a.id}">إعادة</button>` : ''}</div>`)}
-    ${s.records.map(r => html`<div class="rec">${typeChip(r.type)}<span class="grow">${rangeText(r) || ''} <span class="muted small">· ${fnum(r.pages)} وجه</span>${r.mistakes ? html` <span class="chip red">${r.mistakes} أخطاء</span>` : ''}</span>${ratingChip(r.rating)}${r.completion === 'partial' ? html`<span class="chip amber">جزئي</span>` : ''}<span class="chip gold">+${r.points}</span>
+    ${s.records.map(r => html`<div class="rec">${typeChip(r.type)}<span class="grow">${rangeText(r) || ''}${mlink(r)} <span class="muted small">· ${fnum(r.pages)} وجه</span>${r.mistakes ? html` <span class="chip red">${r.mistakes} أخطاء</span>` : ''}</span>${ratingChip(r.rating)}${r.completion === 'partial' ? html`<span class="chip amber">جزئي</span>` : ''}<span class="chip gold">+${r.points}</span>
       <button class="btn sm sec iconbtn" data-act="rec-edit" data-sid="${s.id}" data-rid="${r.id}" aria-label="تعديل">${icon('edit')}</button>${can('records_delete') ? html`<button class="btn sm danger iconbtn" data-act="rec-del" data-rid="${r.id}" aria-label="حذف">${icon('trash')}</button>` : ''}</div>`)}
     <div class="row"><button class="btn sm" data-act="rec-new" data-sid="${s.id}">${icon('plus')} تسجيل إنجاز</button><button class="btn sm sec" data-act="asg-new" data-sid="${s.id}">${icon('clipboard')} واجب</button></div></div>`;
 }
@@ -207,7 +207,7 @@ function openRecordModal({ student, assignment, record, date, onSaved }) {
   const m = openModal({
     title: (editing ? 'تعديل إنجاز — ' : 'تسجيل إنجاز — ') + student.name, wide: false,
     body: html`<form data-form="record" data-sid="${student.id}" data-rid="${record ? record.id : ''}" data-aid="${assignment ? assignment.id : (record && record.assignment_id) || ''}">
-      ${assignment ? html`<div class="asg" style="margin-bottom:12px">${typeChip(assignment.type)}<span>الواجب: ${rangeText(assignment) || assignment.notes}</span></div>` : ''}
+      ${assignment ? html`<div class="asg" style="margin-bottom:12px">${typeChip(assignment.type)}<span>الواجب: ${rangeText(assignment) || assignment.notes}${mlink(assignment)}</span></div>` : ''}
       <div class="field"><label class="f">النوع</label><div class="seg full" role="radiogroup">${Object.entries(TYPE).map(([k, v]) => html`<button type="button" data-act="seg-type" data-v="${k}" class="${k === type ? 'on' : ''}" ${(assignment || (record && record.assignment_id)) && k !== type ? 'disabled' : ''}>${v}</button>`)}</div><input type="hidden" name="type" value="${type}"></div>
       <div class="field"><label class="f">التاريخ</label><input type="date" name="date" value="${record ? record.date : date}" max="${todayS()}" required></div>
       <div class="field"><label class="f" style="color:var(--g700)">من</label>${ayahFields('from', r.from_surah, r.from_ayah)}</div>
@@ -262,7 +262,7 @@ async function openAssignModal({ student, classId, date, onSaved }) {
       <div class="field"><label class="f">النوع</label><div class="seg full">${Object.entries(TYPE).map(([k, v], i) => html`<button type="button" data-act="seg-type" data-v="${k}" class="${i === 0 ? 'on' : ''}">${v}</button>`)}</div><input type="hidden" name="type" value="hifz"></div>
       <div class="field"><label class="f">لتاريخ</label><input type="date" name="date" value="${date || todayS()}" required></div>
       <div class="field"><label class="f"><input type="checkbox" name="has_range" data-change="asg-range"> تحديد نطاق من المصحف</label>
-        <div id="asg-range" hidden><div class="field">${ayahFields('from', 1, 1)}</div><div class="field">${ayahFields('to', 1, 7)}</div></div></div>
+        <div id="asg-range" hidden><div class="field">${ayahFields('from', 1, 1)}</div><div class="field">${ayahFields('to', 1, 7)}</div><button type="button" class="btn sm sec" data-act="asg-preview">${icon('book')} معاينة النص</button><div id="asg-preview" class="ayah-preview"></div></div></div>
       <div class="cols2"><div class="field"><label class="f">المقدار بالأوجه (اختياري)</label><input name="pages" type="number" step="0.25" min="0.25" max="604"></div>
       <div class="field"><label class="f">وصف / ملاحظة</label><input name="notes" type="text" maxlength="500" placeholder="مثال: مراجعة جزء عم"></div></div>
       <div class="cols2"><div class="field"><label class="f">المراجع (من يراجع للطالب)</label><input name="reviewer" type="text" maxlength="80" placeholder="اسم المراجع"></div>

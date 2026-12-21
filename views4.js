@@ -257,5 +257,117 @@ ACT['mi-tab'] = el => App._miDraw && App._miDraw(el.dataset.v);
 ACT['m-goto'] = el => { ACT['close-modal'](); stopAudio(); location.hash = '#/quran/' + clampP(el.dataset.p); window.scrollTo(0, 0); };
 ACT['m-goto-ay'] = el => { ACT['close-modal'](); stopAudio(); M.focus = { s: +el.dataset.s, a: +el.dataset.a }; const p = clampP(el.dataset.p); if (location.hash === '#/quran/' + p) App.render(); else location.hash = '#/quran/' + p; };
 
-// رابط «افتح في المصحف» لنطاق حفظ/واجب
-function mlink(r) { return r && r.from_surah ? html` <a class="chip gold" href="#/quran/ayah/${r.from_surah}/${r.from_ayah}" title="افتح في المصحف">${icon('book')} المصحف</a>` : ''; }
+// ---------- نص الواجب: عرض الآيات المطلوبة مع استماع واختبار حفظ ----------
+const SURAH_CACHE = new Map();
+async function loadSurah(n) {
+  if (SURAH_CACHE.has(n)) return SURAH_CACHE.get(n);
+  const j = await fetchJSON(`https://api.alquran.cloud/v1/surah/${n}/quran-uthmani`);
+  const list = ((j && j.data && j.data.ayahs) || []).map(x => ({ g: x.number, s: n, a: x.numberInSurah, t: cleanBasmala(x.numberInSurah, n, x.text) }));
+  if (!list.length) throw new Error('لم يصل نص السورة، حاول مرة أخرى.');
+  SURAH_CACHE.set(n, list); return list;
+}
+async function rangeAyahs(fs, fa, ts, ta) {
+  let out = [];
+  for (let n = fs; n <= ts; n++) {
+    const l = await loadSurah(n);
+    out = out.concat(l.filter(x => x.a >= (n === fs ? fa : 1) && x.a <= (n === ts ? ta : 9999)));
+    if (out.length > 400) break;
+  }
+  return out;
+}
+function rangeBlock(list, max) {
+  const shown = max && list.length > max ? list.slice(0, max) : list;
+  let out = '', prev = null;
+  shown.forEach((x, i) => {
+    if (x.s !== prev) {
+      out += `<div class="msurah">سورة ${esc(surahName(x.s))}</div>` + (x.a === 1 && x.s !== 1 && x.s !== 9 ? '<div class="mbasmala">بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ</div>' : '');
+      prev = x.s;
+    }
+    out += `<span class="ay" data-act="rp-ay" data-i="${i}"><span class="tx">${esc(x.t)}</span> <span class="no">﴿${AR_DIG(x.a)}﴾</span></span> `;
+  });
+  return `<div class="mtext">${out}</div>` + (shown.length < list.length ? `<div class="ayah-note">عُرضت أول ${AR_DIG(shown.length)} آية من ${AR_DIG(list.length)}. افتح الواجب كاملًا من «نص الواجب».</div>` : '');
+}
+const RP = { list: [], i: -1, audio: null, playing: false, fb: false };
+function rpStop() { if (RP.audio) RP.audio.pause(); RP.playing = false; $$('#rp-wrap .ay.cur').forEach(e => e.classList.remove('cur')); const b = $('#rp-toggle'); if (b) b.textContent = '▶ استماع'; }
+function rpPlay(i) {
+  const x = RP.list[i]; if (!x || !$('#rp-wrap')) return rpStop();
+  if (!RP.audio) {
+    const a = RP.audio = new Audio();
+    a.addEventListener('ended', () => { if (RP.i + 1 < RP.list.length) rpPlay(RP.i + 1); else rpStop(); });
+    a.addEventListener('error', () => {
+      const y = RP.list[RP.i]; if (!RP.playing || !y) return;
+      if (!RP.fb && M.reciter.en) { RP.fb = true; a.src = srcUrl(y, true); a.play().catch(() => { }); return; }
+      rpStop(); toast('تعذّر تشغيل الصوت الآن. جرّب قارئًا آخر أو تحقق من الاتصال.', true);
+    });
+  }
+  RP.i = i; RP.playing = true; RP.fb = false;
+  RP.audio.src = srcUrl(x, false); RP.audio.playbackRate = M.rate; RP.audio.play().catch(() => { rpStop(); });
+  $$('#rp-wrap .ay.cur').forEach(e => e.classList.remove('cur'));
+  const el = $(`#rp-wrap .ay[data-i="${i}"]`); if (el) { el.classList.add('cur'); el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+  const b = $('#rp-toggle'); if (b) b.textContent = '⏸ إيقاف';
+}
+ACT['read-range'] = async el => {
+  const d = el.dataset, fs = +d.fs, fa = +d.fa, ts = +d.ts, ta = +d.ta;
+  const title = rangeText({ from_surah: fs, from_ayah: fa, to_surah: ts, to_ayah: ta });
+  rpStop(); RP.list = []; RP.i = -1;
+  openModal({
+    title: 'نص الواجب — ' + title, wide: true, onClose: rpStop,
+    body: html`<div class="rp-wrap" id="rp-wrap" style="--rz:${parseFloat(M.g('rfs', '1.9')) || 1.9}rem">
+      <div class="rp-tools">
+        <button class="btn sm" id="rp-toggle" data-act="rp-toggle">▶ استماع</button>
+        <select data-change="m-reciter" aria-label="القارئ">${RECITERS.map(r => html`<option value="${r.id}" ${r.id === M.reciter.id ? 'selected' : ''}>${r.name}</option>`)}</select>
+        <button class="btn sm sec" data-act="rp-fs" data-d="-0.15" aria-label="تصغير الخط">أ-</button><button class="btn sm sec" data-act="rp-fs" data-d="0.15" aria-label="تكبير الخط">أ+</button>
+        <button class="btn sm sec" data-act="rp-hide" id="rp-hide" title="يُخفي النص لتختبر حفظك؛ المس الآية لإظهارها">${icon('shield')} اختبر حفظك</button>
+        <a class="btn sm sec" href="#/quran/ayah/${fs}/${fa}" data-act="close-modal">${icon('book')} في المصحف</a>
+      </div>
+      <div class="ayah-frame" id="rp-body">${spinner()}</div></div>`,
+    onOpen: async () => {
+      const box = $('#rp-body'); if (!box) return;
+      try {
+        const list = await rangeAyahs(fs, fa, ts, ta); RP.list = list;
+        if (!$('#rp-body')) return;
+        box.innerHTML = val(raw(rangeBlock(list)));
+        if (list.length >= 400) box.insertAdjacentHTML('beforeend', '<div class="ayah-note">النص طويل؛ يُعرض أول 400 آية فقط. أكمل القراءة من المصحف.</div>');
+      } catch (e) { box.innerHTML = val(html`<div class="err">${e.message}</div><p class="center"><button class="btn sm" data-act="rp-retry" data-fs="${fs}" data-fa="${fa}" data-ts="${ts}" data-ta="${ta}">إعادة المحاولة</button></p>`); }
+    },
+  });
+};
+ACT['rp-retry'] = el => { ACT['close-modal'](); ACT['read-range'](el); };
+ACT['rp-toggle'] = () => { if (RP.playing) rpStop(); else rpPlay(Math.max(0, RP.i)); };
+ACT['rp-ay'] = el => {
+  const w = el.closest('.rp-wrap'), i = +el.dataset.i;
+  if (w && w.classList.contains('hide') && !el.classList.contains('shown')) { el.classList.add('shown'); return; }
+  if (w && w.id === 'rp-wrap') rpPlay(i);
+};
+ACT['rp-fs'] = el => { const w = $('#rp-wrap'); if (!w) return; const v = Math.max(1.2, Math.min(3.2, (parseFloat(M.g('rfs', '1.9')) || 1.9) + parseFloat(el.dataset.d))); M.s('rfs', v.toFixed(2)); w.style.setProperty('--rz', v + 'rem'); };
+ACT['rp-hide'] = () => { const w = $('#rp-wrap'); if (!w) return; w.classList.toggle('hide'); $$('.ay.shown', w).forEach(e => e.classList.remove('shown')); };
+
+// معاينة النص أثناء إنشاء الواجب
+ACT['asg-preview'] = async el => {
+  const f = el.closest('form'), box = $('#asg-preview', f); if (!f || !box) return;
+  const fs = +f.from_surah.value, fa = +f.from_ayah.value, ts = +f.to_surah.value, ta = +f.to_ayah.value;
+  if ((fs * 1000 + fa) > (ts * 1000 + ta)) { box.innerHTML = val(html`<div class="err">بداية النطاق بعد نهايته</div>`); return; }
+  box.innerHTML = val(spinner());
+  try { const l = await rangeAyahs(fs, fa, ts, ta); box.innerHTML = val(raw(`<div class="ayah-frame rp-wrap">${rangeBlock(l, 12)}</div>`)); }
+  catch (e) { box.innerHTML = val(html`<div class="err">${e.message}</div>`); }
+};
+
+// عرض أول واجب معلّق للطالب مباشرة في صفحته
+async function autoPreview() {
+  const box = $('#asg-auto'); if (!box) return;
+  const d = box.dataset;
+  try {
+    const l = await rangeAyahs(+d.fs, +d.fa, +d.ts, +d.ta);
+    if (!$('#asg-auto')) return;
+    box.innerHTML = val(raw(`<div class="ayah-frame rp-wrap">${rangeBlock(l, 8)}</div>`));
+  } catch (e) { box.innerHTML = ''; }
+}
+
+// أزرار الواجب: «نص الواجب» + «المصحف»
+function mlink(r) {
+  return r && r.from_surah ? html` <button type="button" class="chip read" data-act="read-range" data-fs="${r.from_surah}" data-fa="${r.from_ayah}" data-ts="${r.to_surah}" data-ta="${r.to_ayah}" title="اعرض آيات الواجب">${icon('book')} نص الواجب</button>` : '';
+}
+const _render4 = App.render.bind(App);
+App.render = async function () { await _render4(); autoPreview(); };
+const _mountTab4 = mountTab;
+mountTab = function () { _mountTab4(); setTimeout(autoPreview, 0); };
