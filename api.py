@@ -934,6 +934,8 @@ def api_assignment_add(ctx):
     rng = _range(b, required=False)
     pages = _pages(b, required=False)
     notes = _str(b, "notes", 0, 500)
+    reviewer = _str(b, "reviewer", 0, 80)
+    listener = _str(b, "listener", 0, 80)
     if not rng[0] and not notes and not pages:
         raise ApiError(400, "حدد نطاق الواجب أو اكتب وصفًا له")
     date = _date(b, "date", allow_future=True)
@@ -950,8 +952,8 @@ def api_assignment_add(ctx):
     if not ids:
         raise ApiError(400, "اختر الطلاب أو الفصل")
     for sid in ids:
-        ctx.db.execute("INSERT INTO assignments(student_id,date,type,from_surah,from_ayah,to_surah,to_ayah,pages,notes,teacher_id,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
-                       (sid, date, atype, rng[0], rng[1], rng[2], rng[3], pages, notes, ctx.teacher_ref, now_iso()))
+        ctx.db.execute("INSERT INTO assignments(student_id,date,type,from_surah,from_ayah,to_surah,to_ayah,pages,notes,reviewer,listener,teacher_id,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                       (sid, date, atype, rng[0], rng[1], rng[2], rng[3], pages, notes, reviewer, listener, ctx.teacher_ref, now_iso()))
     log(ctx, "إضافة واجب", "%d طالب - %s - %s" % (len(ids), atype, date))
     return {"created": len(ids)}
 
@@ -975,8 +977,10 @@ def api_assignment_edit(ctx):
     pages = _pages(b, required=False) if "pages" in b else a["pages"]
     date = _date(b, "date", allow_future=True) if "date" in b else a["date"]
     notes = _str(b, "notes", 0, 500) if "notes" in b else a["notes"]
-    ctx.db.execute("UPDATE assignments SET type=?,from_surah=?,from_ayah=?,to_surah=?,to_ayah=?,pages=?,date=?,notes=? WHERE id=?",
-                   (atype, rng[0], rng[1], rng[2], rng[3], pages, date, notes, a["id"]))
+    reviewer = _str(b, "reviewer", 0, 80) if "reviewer" in b else a["reviewer"]
+    listener = _str(b, "listener", 0, 80) if "listener" in b else a["listener"]
+    ctx.db.execute("UPDATE assignments SET type=?,from_surah=?,from_ayah=?,to_surah=?,to_ayah=?,pages=?,date=?,notes=?,reviewer=?,listener=? WHERE id=?",
+                   (atype, rng[0], rng[1], rng[2], rng[3], pages, date, notes, reviewer, listener, a["id"]))
     log(ctx, "تعديل واجب")
     return {"ok": True}
 

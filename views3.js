@@ -13,7 +13,7 @@ async function refreshHW() { try { await loadHW(); $('#hw-body').innerHTML = val
 function hwRows() {
   if (!HW.list.length) return html`<tr><td colspan="7">${emptyState('لا توجد واجبات في هذه الفترة', 'clipboard')}</td></tr>`;
   return HW.list.map(a => html`<tr><td class="nowrap">${fmtDs(a.date)}</td><td><a href="#/student/${a.student_id}"><b>${a.student_name}</b></a></td><td class="hide-m">${a.class_name}</td><td>${typeChip(a.type)}</td>
-    <td>${rangeText(a) || a.notes || '—'}${a.pages ? html` <span class="muted small">(${fnum(a.pages)} وجه)</span>` : ''}</td><td>${asgChip(a.status)}</td>
+    <td>${rangeText(a) || a.notes || '—'}${a.pages ? html` <span class="muted small">(${fnum(a.pages)} وجه)</span>` : ''}${asgMeta(a)}</td><td>${asgChip(a.status)}</td>
     <td><div class="row" style="flex-wrap:nowrap;gap:4px">${a.status === 'pending' ? html`<button class="btn sm" data-act="hw-rec" data-aid="${a.id}">تسجيل</button><button class="btn sm danger" data-act="hw-missed" data-aid="${a.id}">لم يُنجِز</button>` : ''}${a.status === 'missed' ? html`<button class="btn sm sec" data-act="hw-pending" data-aid="${a.id}">إعادة</button>` : ''}${can('records_delete') ? html`<button class="btn sm danger iconbtn" data-act="hw-del" data-aid="${a.id}" aria-label="حذف">${icon('trash')}</button>` : ''}</div></td></tr>`);
 }
 function hwView() {
