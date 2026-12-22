@@ -42,6 +42,12 @@ route('/leaderboard', async () => {
 async function loadLB() { LB.data = await GET('/api/leaderboard?' + qs({ scope: LB.scope, period: LB.period, class_id: LB.scope === 'class' && isStaff() ? LB.cid : '' })); }
 async function refreshLB() { try { await loadLB(); setView(lbView()); } catch (e) { errToast(e); } }
 const MEDAL = ['🥇', '🥈', '🥉'];
+const CROWN = html`<svg class="crown" viewBox="0 0 64 40" aria-hidden="true"><path d="M4 34 L10 10 L24 22 L32 4 L40 22 L54 10 L60 34 Z" fill="url(#crg)" stroke="#a97f1f" stroke-width="2" stroke-linejoin="round"/><circle cx="10" cy="9" r="3.2" fill="#f6dc83"/><circle cx="32" cy="3.5" r="3.4" fill="#f6dc83"/><circle cx="54" cy="9" r="3.2" fill="#f6dc83"/><defs><linearGradient id="crg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f8e08a"/><stop offset="1" stop-color="#d9a92c"/></linearGradient></defs></svg>`;
+const CROWN_SM = html`<svg class="crown-sm" viewBox="0 0 64 40" aria-hidden="true"><path d="M4 34 L10 10 L24 22 L32 4 L40 22 L54 10 L60 34 Z" fill="#d9a92c"/></svg>`;
+const POD_NAME = ['الأول', 'الثاني', 'الثالث'];
+const podOf = (x, i) => html`<div class="pod2 pd${i + 1}"><div class="pod2-top">${i === 0 ? CROWN : ''}<span class="rk-circle">${fnum(i + 1)}</span>
+  ${isStaff() ? html`<a href="#/student/${x.student_id}"><b>${x.name}</b></a>` : html`<b>${x.name}</b>`}<div class="tiny">${x.class_name}</div><div class="pts num">${fnum(x.points)} نقطة</div></div>
+  <div class="pod2-block"><small>المركز</small><strong>${POD_NAME[i]}</strong></div></div>`;
 function lbView() {
   const d = LB.data, items = d.items, top = items.filter(x => x.points > 0), meId = S.me.role === 'student' ? S.me.id : null;
   const podium = top.slice(0, 3);
@@ -53,8 +59,8 @@ function lbView() {
     <div class="seg"><button data-act="lb-scope" data-v="class" class="${LB.scope === 'class' ? 'on' : ''}">الفصل</button><button data-act="lb-scope" data-v="school" class="${LB.scope === 'school' ? 'on' : ''}">المدرسة</button></div>
     ${isStaff() && LB.scope === 'class' ? html`<select data-change="lb-class" style="width:auto">${S.classes.map(c => html`<option value="${c.id}" ${c.id === LB.cid ? 'selected' : ''}>${c.name}</option>`)}</select>` : ''}
     <span class="tiny muted">${d.period === 'all' ? 'منذ البداية' : 'من ' + fmtDs(d.from) + ' إلى ' + fmtDs(d.to)} · ${d.total} طالب</span></div></div>
-  ${podium.length ? html`<div class="podium">${[1, 0, 2].map(i => podium[i] ? html`<div class="pod ${i === 0 ? 'p1' : ''}"><div class="medal">${MEDAL[i]}</div><span class="avatar" style="margin:4px auto">${initial(podium[i].name)}</span><b>${podium[i].name}</b><div class="tiny muted">${podium[i].class_name}</div><div class="pts num">${fnum(podium[i].points)}</div></div>` : html`<div></div>`)}</div>` : ''}
-  <div class="card">${items.length ? items.map(it => row(it, it.student_id === meId)) : emptyState('لا يوجد طلاب', 'users')}${d.me && !items.some(i => i.student_id === d.me.student_id) ? html`<div class="center muted">⋯</div>${row(d.me, true)}` : ''}
+  ${podium.length ? html`<div class="stage"><div class="stage-h">${CROWN_SM}<span>الطلاب الثلاثة الأوائل</span></div><div class="podium2">${[1, 0, 2].map(i => podium[i] ? podOf(podium[i], i) : html`<div></div>`)}</div></div>` : ''}
+  <div class="card">${podium.length ? html`<h3 class="rest-h">${icon('list')} باقي المتميزين</h3>` : ''}${items.length ? items.filter(it => !podium.some(q => q.student_id === it.student_id)).map(it => row(it, it.student_id === meId)) : emptyState('لا يوجد طلاب', 'users')}${d.me && !items.some(i => i.student_id === d.me.student_id) ? html`<div class="center muted">⋯</div>${row(d.me, true)}` : ''}
   ${S.me.role === 'student' && d.total > 10 ? html`<div class="tiny muted center">تُعرض العشرة الأوائل وترتيبك</div>` : ''}</div>`;
 }
 ACT['lb-period'] = el => { LB.period = el.dataset.v; refreshLB(); };

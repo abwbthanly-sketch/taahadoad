@@ -426,3 +426,54 @@ input[type=text], input[type=number], input[type=date], input[type=search], inpu
 .chip.read { cursor: pointer; border: 1px solid var(--gold); background: linear-gradient(180deg, #fff8dc, var(--gold-50)); color: var(--gold-d); font-weight: 700; }
 .chip.read:hover { filter: brightness(.97); text-decoration: none; }
 button.chip { font: inherit; }
+
+/* ===== منصة التتويج ===== */
+.stage { background: radial-gradient(600px 240px at 50% 0, rgba(241, 210, 122, .28), transparent 70%), var(--surface); border: 1px solid var(--line); border-radius: 22px; padding: 18px 14px 0; margin-bottom: 16px; box-shadow: var(--sh, 0 6px 22px rgba(10, 59, 51, .08)); overflow: hidden; }
+.stage-h { display: flex; align-items: center; justify-content: center; gap: 8px; font-family: var(--font-display, var(--font-head)); font-size: 1.15rem; font-weight: 700; color: var(--g900); margin-bottom: 8px; }
+.crown-sm { width: 24px; height: 15px; }
+.podium2 { display: grid; grid-template-columns: 1fr 1.12fr 1fr; gap: 10px; align-items: end; }
+.pod2 { display: flex; flex-direction: column; align-items: stretch; text-align: center; min-width: 0; }
+.pod2-top { padding: 0 4px 10px; display: flex; flex-direction: column; align-items: center; gap: 2px; position: relative; }
+.pod2-top b { font-family: var(--font-head); font-size: 1rem; line-height: 1.45; overflow-wrap: anywhere; }
+.pod2-top a { color: inherit; }
+.pod2 .pts { font-size: 1.05rem; font-weight: 800; font-family: var(--font-head); }
+.crown { width: 46px; height: 29px; margin-bottom: -6px; filter: drop-shadow(0 3px 4px rgba(169, 127, 31, .45)); }
+.rk-circle { width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; font-family: var(--font-display, var(--font-head)); font-weight: 700; font-size: 1.6rem; border: 3px solid; box-shadow: 0 6px 16px rgba(0, 0, 0, .16); margin-bottom: 4px; }
+.pod2-block { border-radius: 14px 14px 0 0; padding: 12px 6px 14px; color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35); }
+.pod2-block small { opacity: .85; font-size: .78rem; }
+.pod2-block strong { font-family: var(--font-display, var(--font-head)); font-size: 1.4rem; line-height: 1.3; }
+.pd1 .rk-circle { width: 64px; height: 64px; font-size: 1.9rem; background: radial-gradient(circle at 35% 30%, #fff1b3, #f1c94a); border-color: #c4952a; color: #7a5410; }
+.pd1 .pts, .pd1 b { color: #b8841a; }
+.pd1 .pod2-block { background: linear-gradient(180deg, #e8b820, #a8740f); min-height: 124px; }
+.pd2 .rk-circle { background: radial-gradient(circle at 35% 30%, #fff, #d7dde8); border-color: #8d98ad; color: #4a5468; }
+.pd2 .pts { color: #566178; }
+.pd2 .pod2-block { background: linear-gradient(180deg, #8794ad, #4d5a73); min-height: 90px; }
+.pd3 .rk-circle { background: radial-gradient(circle at 35% 30%, #ffe2c8, #f3a971); border-color: #d2691e; color: #8a3b0b; }
+.pd3 .pts { color: #c25a14; }
+.pd3 .pod2-block { background: linear-gradient(180deg, #e8742a, #a8430c); min-height: 70px; }
+.rest-h { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font-size: 1.1rem; }
+@media (max-width: 600px) { .podium2 { gap: 6px; } .pod2-top b { font-size: .88rem; } .pod2 .pts { font-size: .92rem; } .rk-circle { width: 46px; height: 46px; font-size: 1.35rem; } .pd1 .rk-circle { width: 54px; height: 54px; } .pod2-block strong { font-size: 1.1rem; } }
+
+/* ===== بطاقة رحلة الطالب ===== */
+.journey { position: relative; color: #fff; border-radius: 24px; padding: 20px; display: grid; gap: 16px; overflow: hidden; background: radial-gradient(520px 280px at 100% 0, rgba(241, 210, 122, .22), transparent 70%), radial-gradient(420px 260px at 0 100%, rgba(95, 214, 168, .18), transparent 70%), linear-gradient(145deg, #0b2f3a, #0a4a3f 60%, #0d5a49); box-shadow: 0 14px 34px rgba(8, 40, 46, .32); border: 1px solid rgba(241, 210, 122, .35); }
+.journey::before { content: ""; position: absolute; inset: 8px; border-radius: 18px; border: 1px solid rgba(255, 255, 255, .08); pointer-events: none; }
+.journey > * { position: relative; }
+.jr-head { display: flex; align-items: center; gap: 14px; }
+.jr-head h1 { color: #fff; margin: 0; font-size: 1.5rem; }
+.chip.glass { background: rgba(255, 255, 255, .14); color: #fff; border: 1px solid rgba(255, 255, 255, .22); }
+.jr-rings { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.jr-tile { display: flex; align-items: center; gap: 14px; padding: 14px; border-radius: 18px; background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .14); backdrop-filter: blur(4px); min-width: 0; }
+.ring2 { flex: none; }
+.jr-txt { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.jr-txt .k { font-size: .8rem; color: #b9d6cb; }
+.jr-txt b { font-family: var(--font-head); font-size: 1.25rem; line-height: 1.35; color: #fff; }
+.jr-txt b small { font-size: .78rem; font-weight: 500; color: #b9d6cb; }
+.jr-txt .s { font-size: .8rem; color: #f1d27a; }
+.jr-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.jr-stats > div { text-align: center; padding: 12px 6px; border-radius: 16px; background: rgba(255, 255, 255, .09); border: 1px solid rgba(255, 255, 255, .13); }
+.jr-stats b { display: block; font-family: var(--font-head); font-size: 1.6rem; line-height: 1.3; color: #fff; font-variant-numeric: lining-nums tabular-nums; }
+.jr-stats b small { font-size: .8rem; color: #b9d6cb; font-weight: 500; }
+.jr-stats span { font-size: .78rem; color: #c9ddd5; }
+.jr-now { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 14px; border-radius: 14px; background: linear-gradient(90deg, rgba(241, 210, 122, .22), rgba(241, 210, 122, .06)); border: 1px solid rgba(241, 210, 122, .35); font-size: .92rem; }
+.jr-now .icon { color: #f1d27a; }
+@media (max-width: 700px) { .journey { padding: 16px; border-radius: 20px; } .jr-rings { grid-template-columns: 1fr; } .jr-stats { grid-template-columns: repeat(2, 1fr); } .jr-head h1 { font-size: 1.25rem; } }

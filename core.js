@@ -22,6 +22,8 @@ const WEEKDAYS = ['الإثنين', 'الثلاثاء', 'الأربعاء', 'ا�
 
 // ---------- الأيقونات ----------
 const ICONS = {
+  pin: '<path d="M12 21s7-6.2 7-11.5A7 7 0 005 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
+  list: '<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6h.01M4 12h.01M4 18h.01"/>',
   home: '<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>',
   book: '<path d="M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2z"/><path d="M4 21V5"/><path d="M9 7h6"/>',
   users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.5 3-6 6.5-6s6.5 2.5 6.5 6"/><circle cx="17.5" cy="9" r="2.5"/><path d="M17 14c2.8 0 4.5 2 4.5 5"/>',
@@ -177,6 +179,13 @@ const emptyState = (msg, ic = 'inbox') => html`<div class="empty">${icon(ic)}${m
 const spinner = () => html`<div class="spinner" role="status" aria-label="جارٍ التحميل"></div>`;
 function surahOptions(sel) { return (S.quran || []).map(s => `<option value="${s.n}" ${+sel === s.n ? 'selected' : ''}>${s.n}. ${esc(s.name)}</option>`).join(''); }
 
+function ring2(pct, label, sub) {
+  const r = 52, c = 2 * Math.PI * r, p = Math.max(0, Math.min(100, pct));
+  return html`<svg class="ring2" viewBox="0 0 130 130" width="112" height="112" role="img" aria-label="${label}"><circle cx="65" cy="65" r="${r}" fill="none" stroke="rgba(255,255,255,.16)" stroke-width="11"/>
+  <circle cx="65" cy="65" r="${r}" fill="none" stroke="url(#rg2)" stroke-width="11" stroke-linecap="round" stroke-dasharray="${(c * p / 100).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 65 65)"/>
+  <defs><linearGradient id="rg2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5fd6a8"/><stop offset="1" stop-color="#f1d27a"/></linearGradient></defs>
+  <text x="65" y="68" text-anchor="middle" font-size="26" font-weight="800" style="fill:#fff;font-family:var(--font-head)">${label}</text><text x="65" y="88" text-anchor="middle" font-size="10" style="fill:#c9ddd5">${sub}</text></svg>`;
+}
 function ring(pct, label, sub) {
   const r = 52, c = 2 * Math.PI * r, p = Math.max(0, Math.min(100, pct));
   return html`<svg viewBox="0 0 130 130" width="130" height="130" role="img" aria-label="${label} ${p}%"><circle cx="65" cy="65" r="${r}" fill="none" stroke="#e8e2cc" stroke-width="12"/>
