@@ -68,6 +68,18 @@ def _ok(ip):
 
 
 # ---------------------------------------------------------------- التهيئة
+def env_admin_code():
+    """كود مشرف يحدده صاحب النظام من متغير TAAHADO_ADMIN_CODE (يُستعمل فقط عند إنشاء قاعدة جديدة)."""
+    raw = os.environ.get("TAAHADO_ADMIN_CODE", "")
+    if not raw.strip():
+        return None
+    c = logic.norm_code(raw)
+    if len(c) == 8 and all(ch in logic.ALPHABET for ch in c) and len(set(c)) >= 5:
+        return c
+    print("تنبيه: TAAHADO_ADMIN_CODE يجب أن يكون 8 خانات من الأحرف والأرقام (بلا O وI وL و0 و1) وغير متكررة؛ تم تجاهله.")
+    return None
+
+
 def seed(db):
     logic.secret(db)
     if db.execute("SELECT COUNT(*) FROM classes").fetchone()[0] == 0:
@@ -75,7 +87,7 @@ def seed(db):
             db.execute("INSERT INTO classes(name,sort_order,created_at) VALUES(?,?,?)", (n, i, store.now_iso()))
     created = None
     if db.execute("SELECT COUNT(*) FROM users WHERE role='admin'").fetchone()[0] == 0:
-        code = logic.new_unique_code(db)
+        code = env_admin_code() or logic.new_unique_code(db)
         db.execute("INSERT INTO users(name,role,code_hash,permissions,active,created_at) VALUES(?,?,?,?,1,?)",
                    ("المشرف العام", "admin", logic.code_hash(db, code), ",".join(sorted(PERMS)), store.now_iso()))
         created = logic.fmt_code(code)
@@ -332,7 +344,9 @@ def main():
         return
     created = seed(db)
     db.close()
-    if created:
+    if created and env_admin_code() and logic.norm_code(created) == env_admin_code():
+        print("تم إنشاء حساب المشرف العام بالكود المحدد في TAAHADO_ADMIN_CODE.")
+    elif created:
         msg = "كود دخول المشرف العام (احفظه، ثم غيّره من الإعدادات):  %s" % created
         with open(os.path.join(DATA, "ADMIN_CODE.txt"), "w", encoding="utf-8") as f:
             f.write(msg + "\n")
