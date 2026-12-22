@@ -37,6 +37,8 @@ DB_PATH = os.path.join(DATA, "taahado.db")
 TRUST_PROXY = os.environ.get("TAAHADO_TRUST_PROXY") == "1"
 COOKIE = "taahado_session"
 MAX_BODY = 1024 * 1024
+RESTORE_PATH = "/api/admin/restore"
+MAX_RESTORE = 64 * 1024 * 1024   # ملف قاعدة البيانات عند الاستعادة (للمشرف العام فقط)
 
 MIME = {".html": "text/html; charset=utf-8", ".js": "application/javascript; charset=utf-8",
         ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png",
@@ -221,6 +223,19 @@ class Handler(BaseHTTPRequestHandler):
         ext = os.path.splitext(full)[1].lower()
         self.send_bytes(200, body, MIME.get(ext, "application/octet-stream"), {"Cache-Control": "no-cache"})
 
+    def is_admin_request(self):
+        db = store.connect(DB_PATH)
+        try:
+            ctx = api.Ctx()
+            ctx.db, ctx.token, ctx.set_cookie = db, self.cookie_token(), None
+            ctx.kind = ctx.uid = ctx.name = None
+            ctx.perms, ctx.classes, ctx.teacher_ref = set(), set(), None
+            ctx.students, ctx.partial = set(), set()
+            self.resolve_auth(ctx)
+            return ctx.kind == "admin"
+        finally:
+            db.close()
+
     def handle_api(self, path, query):
         ip = self.client_ip()
         method = self.command
@@ -243,10 +258,17 @@ class Handler(BaseHTTPRequestHandler):
             if self.headers.get("X-Requested-With") != "taahado":
                 return self.send_json(403, {"error": "طلب غير مسموح"})
             n = int(self.headers.get("Content-Length") or 0)
-            if n > MAX_BODY:
+            is_restore = path == RESTORE_PATH
+            if is_restore and not self.is_admin_request():   # لا نقرأ ملفًا كبيرًا من غير المشرف
+                self.close_connection = True
+                return self.send_json(403, {"error": "هذه الصفحة للمشرف العام فقط"})
+            if n > (MAX_RESTORE if is_restore else MAX_BODY):
+                self.close_connection = True
                 return self.send_json(413, {"error": "حجم الطلب كبير جدًا"})
             raw = self.rfile.read(n) if n else b""
-            if raw:
+            if is_restore:
+                body = {"_raw": raw}
+            elif raw:
                 try:
                     body = json.loads(raw.decode("utf-8"))
                 except Exception:

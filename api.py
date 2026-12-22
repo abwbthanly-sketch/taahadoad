@@ -14,6 +14,7 @@ import datetime as dt
 import quran
 import logic
 from logic import d2s, parse_date
+import store
 from store import now_iso, rows, one
 
 
@@ -1349,6 +1350,53 @@ def api_backup(ctx):
     name = "taahado-backup-%s.db" % d2s(logic.today())
     log(ctx, "تنزيل نسخة احتياطية")
     return Raw(data, "application/octet-stream", {"Content-Disposition": 'attachment; filename="%s"' % name})
+
+
+@route("POST", "/api/admin/restore", "admin")
+def api_restore(ctx):
+    """استعادة نسخة احتياطية كاملة (طلاب ومعلمون وأكواد ونقاط وإعدادات) مكان القاعدة الحالية."""
+    data = ctx.body.get("_raw") or b""
+    if not data.startswith(b"SQLite format 3\x00"):
+        raise ApiError(400, "الملف ليس نسخة احتياطية من «تعاهدوا»")
+    fd, path = tempfile.mkstemp(suffix=".db")
+    os.close(fd)
+    try:
+        with open(path, "wb") as f:
+            f.write(data)
+        src = sqlite3.connect(path)
+        try:
+            try:
+                if src.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
+                    raise ApiError(400, "الملف تالف ولا يمكن استعادته")
+                names = {r[0] for r in src.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+                if not {"settings", "users", "students", "classes", "assignments", "records", "points", "attendance"} <= names:
+                    raise ApiError(400, "الملف ليس نسخة احتياطية من «تعاهدوا»")
+                if src.execute("PRAGMA user_version").fetchone()[0] > store.SCHEMA_VERSION:
+                    raise ApiError(400, "هذه النسخة أحدث من التطبيق الحالي، حدّث التطبيق أولًا")
+                if not src.execute("SELECT 1 FROM settings WHERE key='secret'").fetchone():
+                    raise ApiError(400, "النسخة لا تحتوي مفتاح الأكواد")
+                if not src.execute("SELECT 1 FROM users WHERE role='admin' AND active=1 LIMIT 1").fetchone():
+                    raise ApiError(400, "النسخة لا تحتوي حساب مشرف عام")
+            except sqlite3.DatabaseError:
+                raise ApiError(400, "الملف تالف أو ليس نسخة احتياطية من «تعاهدوا»")
+            ctx.db.commit()
+            dbfile = [r[2] for r in ctx.db.execute("PRAGMA database_list") if r[1] == "main"][0]
+            bdir = os.path.join(os.path.dirname(dbfile), "backups")
+            os.makedirs(bdir, exist_ok=True)
+            keep = sqlite3.connect(os.path.join(bdir, "before-restore-%s.db" % dt.datetime.utcnow().strftime("%Y%m%d-%H%M%S")))
+            ctx.db.backup(keep)      # نسخة أمان من الوضع الحالي قبل الاستبدال
+            keep.close()
+            src.backup(ctx.db)
+        finally:
+            src.close()
+        store.upgrade(ctx.db)
+    finally:
+        try:
+            os.remove(path)
+        except OSError:
+            pass
+    ctx.set_cookie = ""             # تنتهي الجلسة الحالية؛ يدخل المشرف بكوده من النسخة
+    return {"ok": True}
 
 
 @route("GET", "/api/quran", "public")

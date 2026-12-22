@@ -228,7 +228,11 @@ function settingsView(s) {
     <div class="field"><label class="f">المستويات (سطر لكل مستوى: الاسم | النقاط المطلوبة — يبدأ الأول من 0)</label><textarea name="levels" rows="6">${s.levels.map(l => l.name + ' | ' + l.at).join('\n')}</textarea></div>
     <div class="err" hidden role="alert"></div><button class="btn">حفظ النقاط والمستويات</button></form>
   <div class="card"><h3>النسخ الاحتياطي والأمان</h3><p class="small muted" style="margin-top:0">يحفظ الخادم نسخة احتياطية تلقائية يوميًا في مجلد <span class="ltr">data/backups</span> (آخر 30 يومًا). يمكنك تنزيل نسخة الآن وحفظها خارج الخادم.</p>
-    <div class="row"><a class="btn" href="/api/admin/backup" download>${icon('download')} تنزيل نسخة احتياطية</a><button class="btn sec" data-act="my-account">${icon('key')} تغيير كود دخولي</button><button class="btn sec" data-act="show-activity">${icon('clock')} سجل النشاط</button></div></div></div>`;
+    <div class="row"><a class="btn" href="/api/admin/backup" download>${icon('download')} تنزيل نسخة احتياطية</a><button class="btn sec" data-act="my-account">${icon('key')} تغيير كود دخولي</button><button class="btn sec" data-act="show-activity">${icon('clock')} سجل النشاط</button></div></div>
+  <div class="card"><h3>${icon('swap')} استعادة نسخة احتياطية</h3><p class="small muted" style="margin-top:0">لنقل كل بيانات «تعاهدوا» (الطلاب والمعلمون والنقاط والأكواد) من رابط قديم أو من نسخة محفوظة: نزّل النسخة من الرابط القديم، ثم ارفعها هنا. تبقى أكواد الجميع كما هي. <b>تستبدل الاستعادة كل البيانات الحالية</b>، ويحفظ الخادم نسخة من الوضع الحالي قبل الاستبدال في <span class="ltr">data/backups</span>.</p>
+    <div class="field"><input type="file" id="rs-file" accept=".db,application/octet-stream"></div>
+    <label class="row" style="gap:8px;margin-bottom:10px"><input type="checkbox" id="rs-ok"> أفهم أن البيانات الحالية ستُستبدل بالنسخة المرفوعة</label>
+    <div class="err" id="rs-err" hidden role="alert"></div><button class="btn danger" data-act="restore-run">${icon('download')} استعادة النسخة</button></div></div>`;
 }
 FORM['set-general'] = async f => {
   const err = $('.err', f); err.hidden = true; const o = formObj(f);
@@ -250,4 +254,19 @@ ACT['show-activity'] = async () => {
     const r = await GET('/api/admin/activity');
     openModal({ title: 'سجل النشاط (آخر 200 عملية)', wide: true, body: html`<div class="tbl-wrap" style="max-height:60vh"><table class="tbl"><tbody>${r.activity.map(a => html`<tr><td class="nowrap tiny">${new Date(a.ts).toLocaleString("ar-SA-u-ca-gregory-nu-latn")}</td><td class="small">${a.actor}</td><td><b>${a.action}</b><div class="tiny muted">${a.detail}</div></td></tr>`)}</tbody></table></div>` });
   } catch (e) { errToast(e); }
+};
+
+ACT['restore-run'] = async el => {
+  const f = $('#rs-file').files[0], err = $('#rs-err'); err.hidden = true;
+  const fail = m => { err.textContent = m; err.hidden = false; };
+  if (!f) return fail('اختر ملف النسخة الاحتياطية أولًا');
+  if (!$('#rs-ok').checked) return fail('أكّد أنك تفهم أن الاستعادة تستبدل البيانات الحالية');
+  el.disabled = true;
+  try {
+    const r = await fetch('/api/admin/restore', { method: 'POST', headers: { 'X-Requested-With': 'taahado', 'Content-Type': 'application/octet-stream' }, body: f });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || 'تعذرت الاستعادة');
+    toast('تمت الاستعادة. ادخل الآن بكودك من النسخة');
+    setTimeout(() => location.assign('/'), 1300);
+  } catch (e) { fail(e.message); } finally { el.disabled = false; }
 };

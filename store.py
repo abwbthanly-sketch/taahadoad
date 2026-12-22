@@ -149,9 +149,8 @@ def connect(path):
     return conn
 
 
-def init(path):
-    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
-    conn = connect(path)
+def upgrade(conn):
+    """ينشئ الجداول الناقصة ويرقّي قاعدة قديمة إلى آخر إصدار (يُستعمل عند الإقلاع وبعد الاستعادة)."""
     conn.executescript(SCHEMA)
     ver = conn.execute("PRAGMA user_version").fetchone()[0]
     if ver < SCHEMA_VERSION:
@@ -162,6 +161,12 @@ def init(path):
         # مكان الترقيات المستقبلية: if ver < 2: conn.execute("ALTER TABLE ...")
         conn.execute("PRAGMA user_version = %d" % SCHEMA_VERSION)
     conn.commit()
+
+
+def init(path):
+    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+    conn = connect(path)
+    upgrade(conn)
     return conn
 
 
