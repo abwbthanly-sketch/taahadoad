@@ -5,8 +5,8 @@
   --surface: #fff; --cream: #f8f3e4; --paper: #fffdf7; --ink: #1c2b27; --muted: #66786f; --line: #e4dcc4;
   --red: #b3372f; --red-50: #fbeceb; --amber: #c27a0e; --amber-50: #fdf3df; --blue: #2c6e9b;
   --radius: 16px; --shadow: 0 1px 2px rgba(20, 50, 40, .06), 0 6px 18px rgba(20, 50, 40, .07);
-  --font: "Noto Naskh Arabic", "Noto Sans Arabic", "Segoe UI", Tahoma, "Geeza Pro", "Arabic Typesetting", system-ui, sans-serif;
-  --font-head: "Amiri", "Noto Naskh Arabic", "Traditional Arabic", "Segoe UI", Tahoma, serif;
+  --font: "IBM Plex Sans Arabic", "Noto Sans Arabic", "Segoe UI", Tahoma, "Geeza Pro", system-ui, sans-serif;
+  --font-head: "El Messiri", "IBM Plex Sans Arabic", "Noto Sans Arabic", "Segoe UI", Tahoma, sans-serif;
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html { -webkit-text-size-adjust: 100%; }
@@ -266,6 +266,8 @@ body.print-cert-mode { }
 [data-theme="midnight"] body { background-image: radial-gradient(1100px 520px at 85% -8%, rgba(201, 162, 74, .14), transparent 60%), radial-gradient(900px 520px at 6% 108%, rgba(18, 35, 63, .10), transparent 60%), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='88' height='88' viewBox='0 0 88 88'%3E%3Cg fill='none' stroke='%2312233f' stroke-opacity='.06' stroke-width='1.2'%3E%3Cpath d='M44 6l8.5 24 24-8.5L68 46l20 6-20 6 8.5 24-24-8.5L44 94l-8.5-22-24 8.5L20 58 0 52l20-6-8.5-24 24 8.5z' transform='translate(0 -4)'/%3E%3Ccircle cx='44' cy='44' r='6'/%3E%3C/g%3E%3C/svg%3E"); }
 
 /* ===== الخطوط والحجم ===== */
+html[data-font="naskh"] { --font: "Noto Naskh Arabic", "Noto Sans Arabic", "Segoe UI", Tahoma, serif; --font-head: "Amiri", "Noto Naskh Arabic", "Traditional Arabic", serif; }
+html[data-font="cairo"] { --font: "Cairo", "Noto Sans Arabic", "Segoe UI", Tahoma, sans-serif; --font-head: "Cairo", "Noto Sans Arabic", "Segoe UI", Tahoma, sans-serif; }
 html[data-font="amiri"] { --font: "Amiri", "Noto Naskh Arabic", "Traditional Arabic", serif; }
 html[data-font="sans"] { --font: "Tajawal", "Noto Sans Arabic", "Segoe UI", Tahoma, system-ui, sans-serif; --font-head: "Tajawal", "Noto Sans Arabic", "Segoe UI", Tahoma, sans-serif; }
 html[data-size="s"] body { font-size: 14.5px; } html[data-size="l"] body { font-size: 18px; } html[data-size="xl"] body { font-size: 20px; }
