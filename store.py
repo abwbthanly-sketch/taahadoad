@@ -4,7 +4,7 @@ import os
 import sqlite3
 import datetime as dt
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -84,6 +84,20 @@ CREATE TABLE IF NOT EXISTS assignments (
   created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_asg_student ON assignments(student_id, date);
+
+CREATE TABLE IF NOT EXISTS tasmee (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  student_id INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+  date TEXT NOT NULL,
+  from_surah INTEGER NOT NULL, from_ayah INTEGER NOT NULL, to_surah INTEGER NOT NULL, to_ayah INTEGER NOT NULL,
+  mode TEXT NOT NULL DEFAULT 'text' CHECK (mode IN ('text','memory')),
+  total_words INTEGER NOT NULL, ok_words INTEGER NOT NULL, missed_words INTEGER NOT NULL DEFAULT 0, hints INTEGER NOT NULL DEFAULT 0,
+  accuracy INTEGER NOT NULL CHECK (accuracy BETWEEN 0 AND 100),
+  seconds INTEGER NOT NULL DEFAULT 0,
+  recorded_by INTEGER,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_tasmee_student ON tasmee(student_id, date);
 
 CREATE TABLE IF NOT EXISTS records (
   id INTEGER PRIMARY KEY AUTOINCREMENT,

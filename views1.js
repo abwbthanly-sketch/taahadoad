@@ -37,8 +37,9 @@ const App = {
     const r = S.me.role;
     const items = App.navItems();
     const link = (it, cls) => `<a href="${it[0]}" data-nav="${it[0]}" class="${cls || ''}">${icon(it[1])}<span>${esc(it[2])}</span></a>`;
-    const primary = r === 'student' ? items : items.filter(i => ['#/home', '#/halaqa', '#/students', '#/quran'].includes(i[0]));
-    const more = r === 'student' ? [] : items.filter(i => !primary.includes(i));
+    const PRIM = r === 'student' ? ['#/me', '#/me/assignments', '#/tasmee', '#/quran', '#/leaderboard'] : ['#/home', '#/halaqa', '#/students', '#/quran'];
+    const primary = items.filter(i => PRIM.includes(i[0]));
+    const more = items.filter(i => !primary.includes(i));
     $('#root').innerHTML = `<div class="app">
       <aside class="side"><div class="brand">${LOGO}<div><b>${esc(S.cfg.app_name)}</b><span>${esc(S.cfg.school_name)}</span></div></div>
         <nav class="nav" aria-label="القائمة الرئيسية">${items.map(i => link(i)).join('')}</nav></aside>
@@ -51,8 +52,8 @@ const App = {
   },
   navItems() {
     const r = S.me.role;
-    if (r === 'student') return [['#/me', 'home', 'الرئيسية'], ['#/me/assignments', 'clipboard', 'واجباتي'], ['#/me/records', 'book', 'سجلي'], ['#/quran', 'book', 'المصحف'], ['#/leaderboard', 'trophy', 'الترتيب'], ['#/me/certs', 'award', 'شهاداتي']];
-    const it = [['#/home', 'home', 'الرئيسية'], ['#/halaqa', 'mosque', 'حلقة اليوم'], ['#/students', 'users', 'الطلاب'], ['#/homework', 'clipboard', 'الواجبات'], ['#/quran', 'book', 'المصحف'], ['#/leaderboard', 'trophy', 'الترتيب'], ['#/certs', 'award', 'الشهادات']];
+    if (r === 'student') return [['#/me', 'home', 'الرئيسية'], ['#/me/assignments', 'clipboard', 'واجباتي'], ['#/me/records', 'book', 'سجلي'], ['#/quran', 'book', 'المصحف'], ['#/tasmee', 'mic', 'التسميع'], ['#/leaderboard', 'trophy', 'الترتيب'], ['#/me/certs', 'award', 'شهاداتي']];
+    const it = [['#/home', 'home', 'الرئيسية'], ['#/halaqa', 'mosque', 'حلقة اليوم'], ['#/students', 'users', 'الطلاب'], ['#/homework', 'clipboard', 'الواجبات'], ['#/quran', 'book', 'المصحف'], ['#/tasmee', 'mic', 'التسميع'], ['#/leaderboard', 'trophy', 'الترتيب'], ['#/certs', 'award', 'الشهادات']];
     if (can('reports')) it.push(['#/reports', 'chart', 'التقارير']);
     if (r === 'admin') it.push(['#/teachers', 'shield', 'المعلمون'], ['#/classes', 'grid', 'الفصول'], ['#/settings', 'settings', 'الإعدادات']);
     return it;

@@ -775,6 +775,41 @@ def api_student_records(ctx):
     return {"records": rows(ctx.db.execute(sql, args + [limit, offset])), "total": total}
 
 
+# ---------------------------------------------------------------- التسميع الصوتي
+@route("POST", "/api/tasmee", "any")
+def api_tasmee_add(ctx):
+    """يحفظ نتيجة جلسة تسميع (معلوماتية فقط، لا تمنح نقاطًا)؛ الطالب لنفسه والمعلم لطلابه."""
+    b = ctx.body
+    sid = ctx.uid if ctx.kind == "student" else _int(b, "student_id")
+    s = get_student(ctx, sid)
+    fs, fa, ts, ta = _range(b, True)
+    mode = b.get("mode") if b.get("mode") in ("text", "memory") else "text"
+    total = _int(b, "total_words", 1, 20000)
+    ok = _int(b, "ok_words", 0, total)
+    missed = _int(b, "missed_words", 0, total)
+    if ok + missed > total:
+        raise ApiError(400, "مجموع الكلمات الصحيحة والفائتة أكبر من عدد الكلمات")
+    hints = _int(b, "hints", 0, total, required=False, default=0)
+    secs = _int(b, "seconds", 0, 6 * 3600, required=False, default=0)
+    day = logic.today().isoformat()
+    if ctx.db.execute("SELECT COUNT(*) FROM tasmee WHERE student_id=? AND date=?", (s["id"], day)).fetchone()[0] >= 50:
+        raise ApiError(429, "بلغتَ الحد اليومي لحفظ نتائج التسميع")
+    acc = max(0, min(100, round(100 * ok / total)))
+    cur = ctx.db.execute(
+        "INSERT INTO tasmee(student_id,date,from_surah,from_ayah,to_surah,to_ayah,mode,total_words,ok_words,missed_words,hints,accuracy,seconds,recorded_by,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        (s["id"], day, fs, fa, ts, ta, mode, total, ok, missed, hints, acc, secs, None if ctx.kind == "student" else ctx.uid, now_iso()))
+    return {"id": cur.lastrowid, "accuracy": acc}
+
+
+@route("GET", "/api/students/<id>/tasmee", "any")
+def api_student_tasmee(ctx):
+    s = get_student(ctx, ctx.p["id"])
+    items = rows(ctx.db.execute("SELECT * FROM tasmee WHERE student_id=? ORDER BY date DESC, id DESC LIMIT 30", (s["id"],)))
+    st = one(ctx.db.execute("SELECT COUNT(*) n, COALESCE(MAX(accuracy),0) best FROM tasmee WHERE student_id=?", (s["id"],)))
+    last = [r["accuracy"] for r in items[:10]]
+    return {"items": items, "count": st["n"], "best": st["best"], "avg10": round(sum(last) / len(last)) if last else 0}
+
+
 @route("GET", "/api/students/<id>/points", "any")
 def api_student_points(ctx):
     s = get_student(ctx, ctx.p["id"])
