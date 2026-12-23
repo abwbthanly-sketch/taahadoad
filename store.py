@@ -4,7 +4,7 @@ import os
 import sqlite3
 import datetime as dt
 
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 5
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -172,6 +172,8 @@ def upgrade(conn):
         for c in ("reviewer", "listener"):
             if c not in cols:
                 conn.execute("ALTER TABLE assignments ADD COLUMN %s TEXT NOT NULL DEFAULT ''" % c)
+        if ver < 5:   # اللون الافتراضي الجديد «الليل الذهبي»: يُستبدل به الزمرّد الافتراضي القديم فقط
+            conn.execute("UPDATE settings SET value='midnight' WHERE key='theme' AND value='emerald'")
         # مكان الترقيات المستقبلية: if ver < 2: conn.execute("ALTER TABLE ...")
         conn.execute("PRAGMA user_version = %d" % SCHEMA_VERSION)
     conn.commit()

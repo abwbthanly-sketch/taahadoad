@@ -4,7 +4,7 @@
 // ---------- المظهر ----------
 const LOOK = {
   key: k => 'look_' + k,
-  get theme() { return store.get(LOOK.key('theme'), '') || (S.cfg && S.cfg.theme) || (App.pub && App.pub.theme) || 'emerald'; },
+  get theme() { return store.get(LOOK.key('theme'), '') || (S.cfg && S.cfg.theme) || (App.pub && App.pub.theme) || 'midnight'; },
   get font() { return store.get(LOOK.key('font'), ''); },
   get size() { return store.get(LOOK.key('size'), 'm'); },
 };

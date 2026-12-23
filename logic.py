@@ -14,7 +14,7 @@ DEFAULT_SETTINGS = {
     "app_name": "تعاهدوا",
     "school_name": "مدرسة أبي محجن الثقفي",
     "supervisor_name": "المشرف العام",
-    "theme": "emerald",
+    "theme": "midnight",
     "tz_offset": 3,                      # توقيت الرياض
     "weekend_days": [4, 5],              # الجمعة والسبت (Mon=0 ... Sun=6)
     "points_rates": {"hifz": 10, "muraja": 5, "tilawa": 3},   # نقاط لكل وجه

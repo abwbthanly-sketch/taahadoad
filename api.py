@@ -38,7 +38,7 @@ PERMS = {
 }
 DEFAULT_TEACHER_PERMS = ["students_manage", "students_delete", "points_manual", "certificates", "reports", "records_delete"]
 TYPES = ("hifz", "muraja", "tilawa")
-THEMES = ("emerald", "royal", "violet", "sand", "rose")
+THEMES = ("midnight", "emerald", "royal", "violet", "sand", "rose")
 
 ROUTES = []
 
@@ -244,7 +244,7 @@ def _scope_classes(ctx):
 @route("GET", "/api/public", "public")
 def api_public(ctx):
     st = logic.get_settings(ctx.db)
-    return {"app_name": st["app_name"], "school_name": st["school_name"], "theme": st.get("theme", "emerald")}
+    return {"app_name": st["app_name"], "school_name": st["school_name"], "theme": st.get("theme", "midnight")}
 
 
 @route("POST", "/api/login", "public")
